@@ -173,10 +173,10 @@
         </DockPanel>
       </Border>
 
-      <!-- Right: All 6 Dashboards -->
+      <!-- Right: All 13 Dashboards -->
       <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Padding="12">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Dashboards" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10" />
+          <TextBlock DockPanel.Dock="Top" Text="Dashboards (13)" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10" />
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
               <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.AdCleanup" Click="OpenDashboard_Click">
@@ -199,12 +199,52 @@
                 </DockPanel>
               </Button>
 
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.BoundaryAudit" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashBoundaryAudit" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Boundary Groups &amp; Content Location" FontWeight="SemiBold" />
+                    <TextBlock Text="Overlapping boundaries and uncovered clients" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.ClientHealth" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashClientHealth" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Client Health &amp; Activity" FontWeight="SemiBold" />
+                    <TextBlock Text="Inactive, stale, ccmeval &amp; version drift audit" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.ComplianceBaselines" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashComplianceBaselines" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Compliance Baselines" FontWeight="SemiBold" />
+                    <TextBlock Text="Configuration Baselines &amp; CI compliance state" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
               <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.ContentDistribution" Click="OpenDashboard_Click">
                 <DockPanel>
                   <controls:VectorIcon IconKey="DashContentDist" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
                   <StackPanel>
                     <TextBlock Text="Content Distribution Monitor" FontWeight="SemiBold" />
                     <TextBlock Text="Inspect DPs, view status, redistribute &amp; validate" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.DeploymentStatus" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashDeploymentStatus" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Deployment Status Monitor" FontWeight="SemiBold" />
+                    <TextBlock Text="Apps, Packages &amp; Task Sequences with error codes" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
                   </StackPanel>
                 </DockPanel>
               </Button>
@@ -229,12 +269,42 @@
                 </DockPanel>
               </Button>
 
-              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Tag="Dashboard.SoftwareUpdates" Click="OpenDashboard_Click">
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.SiteHealth" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashSiteHealth" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="MECM Site &amp; Infrastructure Health" FontWeight="SemiBold" />
+                    <TextBlock Text="Site components, storage free space &amp; SUP sync" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.Office365Apps" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashOffice365" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Microsoft 365 Apps (Office 365)" FontWeight="SemiBold" />
+                    <TextBlock Text="Channels, versions, x64/x86 &amp; OfficeMgmtCOM" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Tag="Dashboard.SoftwareUpdates" Click="OpenDashboard_Click">
                 <DockPanel>
                   <controls:VectorIcon IconKey="DashSoftwareUpdates" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
                   <StackPanel>
                     <TextBlock Text="Software Updates Deployment Status" FontWeight="SemiBold" />
                     <TextBlock Text="Collection update compliance and missing patches" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+
+              <Button Style="{DynamicResource StandardButton}" HorizontalContentAlignment="Left" Padding="12,9" Tag="Dashboard.OsServicingReadiness" Click="OpenDashboard_Click">
+                <DockPanel>
+                  <controls:VectorIcon IconKey="DashOsServicing" Width="22" Height="22" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Text="Windows 11 Readiness &amp; Servicing" FontWeight="SemiBold" />
+                    <TextBlock Text="OS feature version EOS &amp; Win11 upgrade blockers" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
                   </StackPanel>
                 </DockPanel>
               </Button>

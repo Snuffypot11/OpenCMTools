@@ -48,9 +48,34 @@ namespace OpenCMTools.UI
                 ToolActionKeys.DashboardBitLockerCompliance => new BitLockerComplianceDashboardView(adClient, smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 ToolActionKeys.DashboardContentDistribution => new ContentDistributionDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 ToolActionKeys.DashboardHardwareFirmwareAudit => new HardwareFirmwareAuditDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardClientHealth => new ClientHealthDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardDeploymentStatus => new DeploymentStatusDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardComplianceBaselines => new ComplianceBaselinesDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardOsServicingReadiness => new OsServicingReadinessDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardBoundaryAudit => new BoundaryAuditDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardSiteHealth => new SiteHealthDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardOffice365Apps => new Office365AppsDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 _ => new OpenCMToolsHomeDashboardView(smsServer, siteCode, settings)
             };
         }
+
+        private static string GetFriendlyDashboardTitle(string dashboardKey) => dashboardKey switch
+        {
+            ToolActionKeys.DashboardAdCleanup => "Active Directory Cleanup Tool",
+            ToolActionKeys.DashboardBitLockerCompliance => "BitLocker Compliance",
+            ToolActionKeys.DashboardBoundaryAudit => "Boundary Groups and Content Location Audit",
+            ToolActionKeys.DashboardClientHealth => "Client Health and Activity",
+            ToolActionKeys.DashboardComplianceBaselines => "Compliance Baselines",
+            ToolActionKeys.DashboardContentDistribution => "Content Distribution Monitor",
+            ToolActionKeys.DashboardDeploymentStatus => "Deployment Status Monitor",
+            ToolActionKeys.DashboardHardwareFirmwareAudit => "Hardware and Firmware Audit",
+            ToolActionKeys.DashboardLaps => "LAPS Dashboard",
+            ToolActionKeys.DashboardOffice365Apps => "Microsoft 365 Apps (Office 365)",
+            ToolActionKeys.DashboardOsServicingReadiness => "Windows 11 Readiness and OS Servicing",
+            ToolActionKeys.DashboardSiteHealth => "MECM Site and Infrastructure Health",
+            ToolActionKeys.DashboardSoftwareUpdates => "Software Updates Deployment Status",
+            _ => dashboardKey.Replace("Dashboard.", string.Empty)
+        };
 
         public static void Dispatch(ToolInvocationContext context)
         {
@@ -96,7 +121,7 @@ namespace OpenCMTools.UI
             if (context.ActionKey.StartsWith("Dashboard.", StringComparison.OrdinalIgnoreCase))
             {
                 var view = CreateDashboardView(context.ActionKey, smsServer, siteCode);
-                var title = context.ActionKey.Replace("Dashboard.", string.Empty);
+                var title = GetFriendlyDashboardTitle(context.ActionKey);
                 new DashboardHostWindow(title, view, settings).Show();
                 return;
             }

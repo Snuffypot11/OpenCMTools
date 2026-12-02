@@ -35,6 +35,14 @@ namespace OpenCMTools.Core.Interfaces
         Task<ActionExecutionResult> ValidateContentAsync(string server, string siteCode, string packageId, string serverNalPath, string dpDisplayName, CancellationToken ct = default);
         Task<ActionExecutionResult> RemoveContentFromDpAsync(string server, string siteCode, string packageId, string serverNalPath, string dpDisplayName, CancellationToken ct = default);
         Task<IReadOnlyList<HardwareFirmwareAuditRow>> GetHardwareFirmwareInventoryAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
+        Task<ClientHealthScanResult> GetClientHealthAsync(string server, string siteCode, IEnumerable<string> collectionIds, int staleDays = 14, CancellationToken ct = default);
+        Task<DeploymentStatusSnapshot> GetDeploymentStatusSnapshotAsync(string server, string siteCode, CancellationToken ct = default);
+        Task<IReadOnlyList<DeploymentAssetDetailRow>> GetDeploymentAssetDetailsAsync(string server, string siteCode, string deploymentId, DeploymentFeatureType featureType, CancellationToken ct = default);
+        Task<ComplianceBaselineScanResult> GetComplianceBaselinesAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
+        Task<OsServicingScanResult> GetOsServicingReadinessAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
+        Task<BoundaryAuditSnapshot> GetBoundaryAuditSnapshotAsync(string server, string siteCode, CancellationToken ct = default);
+        Task<SiteHealthSnapshot> GetSiteHealthSnapshotAsync(string server, string siteCode, CancellationToken ct = default);
+        Task<Office365ScanResult> GetOffice365InventoryAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
     }
 
     public interface IActiveDirectoryClient

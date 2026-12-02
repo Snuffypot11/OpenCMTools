@@ -14,7 +14,8 @@
 
     <StackPanel>
       <TextBlock Text="Select Charts to Display" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
-      <TextBlock Text="Choose which hardware and firmware breakdown charts appear above the results table."
+      <TextBlock x:Name="SubtitleText"
+                 Text="Choose which hardware and firmware breakdown charts appear above the results table."
                  FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" />
       <StackPanel x:Name="CheckboxesPanel" />
     </StackPanel>

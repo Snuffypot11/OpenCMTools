@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000001" Id="OpenCMToolsRootNode" DisplayName="OpenCMTools" Description="Open Source Endpoint &amp; Console Tools and Dashboards">
+<RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000001" Id="OpenCMToolsRootNode" DisplayName="OpenCMTools" Description="Open Source Endpoint and Console Tools and Dashboards">
   <ImagesDescription>
     <ResourceAssembly>
       <Assembly>OpenCMTools.Icons.dll</Assembly>
@@ -80,6 +80,87 @@
           </ActionDescription>
         </Actions>
       </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000111" Id="OpenCMToolsBoundaryAuditNode" DisplayName="Boundary Groups and Content Location Audit" Description="Audit Boundary Groups, overlapping boundaries, and uncovered clients">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashBoundaryAudit</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.BoundaryAuditConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Boundary Groups and Content Location Audit in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.BoundaryAudit</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000107" Id="OpenCMToolsClientHealthNode" DisplayName="Client Health and Activity" Description="Audit ConfigMgr client activity, ccmeval check health, version drift, and pending reboots">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashClientHealth</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.ClientHealthConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Client Health and Activity in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.ClientHealth</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000109" Id="OpenCMToolsComplianceBaselinesNode" DisplayName="Compliance Baselines" Description="Audit Configuration Baselines and Configuration Item compliance across collections">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashComplianceBaselines</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.ComplianceBaselinesConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Compliance Baselines in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.ComplianceBaselines</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
     <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000103" Id="OpenCMToolsContentDistributionNode" DisplayName="Content Distribution Monitor" Description="Monitor Distribution Points and redistribute, validate, or remove content">
       <ImagesDescription>
         <ResourceAssembly>
@@ -103,6 +184,33 @@
           <Executable>
             <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
             <Parameters>--action Dashboard.ContentDistribution</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000108" Id="OpenCMToolsDeploymentStatusNode" DisplayName="Deployment Status Monitor" Description="Monitor Application, Package, and Task Sequence deployments and asset errors">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashDeploymentStatus</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.DeploymentStatusConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Deployment Status Monitor in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.DeploymentStatus</Parameters>
             </Executable>
           </ActionDescription>
         </Actions>
@@ -161,6 +269,60 @@
           </ActionDescription>
         </Actions>
       </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000112" Id="OpenCMToolsSiteHealthNode" DisplayName="MECM Site and Infrastructure Health" Description="Monitor site components, site system storage free space, and WSUS SUP sync status">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashSiteHealth</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.SiteHealthConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open MECM Site and Infrastructure Health in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.SiteHealth</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000113" Id="OpenCMToolsOffice365AppsNode" DisplayName="Microsoft 365 Apps (Office 365)" Description="Audit Microsoft 365 Apps update channels, versions, architecture, and ConfigMgr management">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashOffice365</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.Office365AppsConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Microsoft 365 Apps dashboard in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.Office365Apps</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
     <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000106" Id="OpenCMToolsSoftwareUpdatesNode" DisplayName="Software Updates Deployment Status" Description="Track Software Update compliance and missing updates by category">
       <ImagesDescription>
         <ResourceAssembly>
@@ -184,6 +346,33 @@
           <Executable>
             <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
             <Parameters>--action Dashboard.SoftwareUpdates</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000110" Id="OpenCMToolsOsServicingNode" DisplayName="Windows 11 Readiness and OS Servicing" Description="Audit Windows feature-update servicing lifecycle and Windows 11 upgrade readiness">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashOsServicing</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.OsServicingReadinessConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Windows 11 Readiness and OS Servicing in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.OsServicingReadiness</Parameters>
             </Executable>
           </ActionDescription>
         </Actions>
