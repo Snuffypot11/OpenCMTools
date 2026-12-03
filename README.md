@@ -38,19 +38,20 @@
 
 ![Device Right-Click Context Menu](docs/assets/images/context-menu-device.png)
 
-1. **Remote Tools (10)**
-   - **System Information** *(Multi-Device & Collection)* — 10 tabs (Operating Systems, Hardware, Disks, Applications with safe Remote Registry enumeration & uninstall, Windows Updates, Services control, Drivers, User Profiles with delete, Local Group Members, Batteries).
+1. **Remote Tools (11)**
+   - **System Information** *(Multi-Device & Collection)* — 11 tabs (Operating Systems, Hardware, Disks, **Network** with NIC IPv4/IPv6, subnet, gateway, DNS, DHCP lease, MAC, link speed, VPN detection & **Flush DNS**, Applications with safe Remote Registry enumeration & uninstall, Windows Updates, Services control, Drivers, User Profiles with delete, Local Group Members, Batteries).
    - **Remote Software Center** *(Multi-Device & Collection)* — 4 tabs (Applications, Software Updates, Task Sequences, and Compliance Baselines via `root\ccm\dcm`) with bulk Install/Uninstall/Repair/Run/Evaluate.
    - **Remote Windows Security** *(Multi-Device & Collection)* — 8 tabs (BitLocker with Suspend/Resume/Keys, TPM status & Clear TPM, Firmware for UEFI, Secure Boot & 2023 CA Certificate readiness + Update Task, Virtualization-Based Security for VBS, Credential Guard & HVCI, Defender status + Quick/Full Scan & Update Definitions, Defender Exclusions, Windows Firewall, and Firewall Rules with Enable/Disable).
+   - **Remote Support Launcher** *(Single Device)* — Inspect active and disconnected user sessions natively via `wtsapi32.dll`, **Send Message**, **Disconnect**, or **Log Off** sessions *(with confirmation)*, and launch **MECM Remote Control** (`CmRcViewer.exe`, auto-detected), **RDP** (`mstsc.exe`), or **RDP Shadow** *(defaulting to Control + User Consent enabled, with an explicit warning and confirmation if disabling consent)*.
    - **Remote Event Viewer** — Split-pane viewer matching Remote Registry style with hierarchical Windows + Applications & Services log tree, auto-applying XPath + client-side filters, pagination, General/XML detail pane, and CSV export.
    - **Remote Registry Editor** — Native remote registry explorer (`HKLM`, `HKU`, `HKCR`, `HKCC`) with path jump bar, value inspection, Set/Delete Value, and one-click `RemoteRegistry` service start.
    - **Running Processes** *(Multi-Device & Collection)*, **Connect to `C$`** *(single device)*, **Interactive PowerShell Prompt (WinRM)** *(single device)*, **Interactive Command Prompt** *(optional PsExec, single device)*, and **Manage Computer** *(single device)*.
 2. **Client Actions (12)** — Application Deployment Evaluation Cycle, Discovery Data Collection Cycle, File Collection Cycle, Hardware Inventory Cycle, Machine Policy Retrieval and Evaluation Cycle, Send Unsent State Messages, Software Inventory Cycle, Software Metering Usage Report Cycle, Software Updates Deployment Evaluation Cycle, Software Updates Scan Cycle, State Message Cache Cleanup, and Windows Installer Source List Update Cycle.
-3. **Client Tools (13)** — **Client Information** *(Multi-Device & Collection: Details, Components, Cache)*, Show Collections - Advanced *(with Maintenance Windows)*, Add Device(s) to Collection *(MECM folder tree navigation + inline New Collection creation)*, Device Status Messages, Open Client Log File Folder, Open Client Installation Log File Folder, Refresh Updates Compliance State, Rerun Deployment, Restart SMS Agent Host Service, Run Client Check, Stop ConfigMgr Client Activities, Repair Client, and Uninstall SCCM Client.
-4. **Device and Power Tools (6)** — Ping System(s), Wake On LAN, Group Policy Update, Send Notification, Schedule Restart or Shutdown *(immediate or scheduled with custom notice)*, and Cancel Pending Restart or Shutdown.
+3. **Client Tools (14)** — **Client Information** *(Multi-Device & Collection: Details, Components, Cache)*, Show Collections - Advanced *(with Maintenance Windows)*, Add Device(s) to Collection *(MECM folder tree navigation + inline New Collection creation)*, Device Status Messages, **Remote Log Viewer** *(CMTrace-style SMB log viewer with quick presets, collapsible log selector, multi-log chronological merge, warning/error highlighting, live tail with `Live`/`1s`/`3s`/`10s`/`30s` intervals, keyword/regex filter, error code lookup, built-in Microsoft Learn log descriptions, and one-click **Open in CMTrace** / **Open in OneTrace** buttons)*, Open Client Log File Folder, Open Client Installation Log File Folder, Refresh Updates Compliance State, Rerun Deployment, Restart SMS Agent Host Service, Run Client Check, Stop ConfigMgr Client Activities, Repair Client, and Uninstall SCCM Client.
+4. **Device and Power Tools (7)** — Ping System(s), **Pending Reboot and Maintenance Windows** *(multi-device inspection of ConfigMgr, CBS, Windows Update, PendingFileRename, and Computer Rename reboot flags alongside effective MECM Maintenance Windows, with Schedule/Cancel Restart & CSV export)*, Wake On LAN, Group Policy Update, Send Notification, Schedule Restart or Shutdown *(immediate or scheduled with custom notice)*, and Cancel Pending Restart or Shutdown.
 5. **Security Tools (5)** — View LAPS Password *(Legacy LAPS & Windows LAPS with native DPAPI-NG decryption for encrypted passwords)*, View BitLocker Recovery Key *(AD & ConfigMgr)*, Windows Defender - Quick Scan, Full Scan, and Update Definitions.
 6. **Active Directory and ConfigMgr (5)** — AD Security Groups, Enable/Disable/Delete Device(s) in Active Directory, and Delete Device(s) From ConfigMgr.
-- **OpenCMTools Settings** — PsExec path browser & validator, concurrency/timeout/fast-offline settings, Light/Dark/System theme, **Icon Style** (`Fluent Duotone` / `Crisp Monochrome Outline` with MECM Console sync), safety controls, and manual GitHub Releases update check.
+- **OpenCMTools Settings** — External Tools (`PsExec`, auto-detected `CMTrace.exe`, `OneTrace.exe`, `CmRcViewer.exe`), concurrency/timeout/fast-offline settings, Light/Dark/System theme, **Icon Style** (`Fluent Duotone` / `Crisp Monochrome Outline` with MECM Console sync), safety controls, and manual GitHub Releases update check.
 
 ### Embedded Console Dashboards (*Assets and Compliance → Overview → OpenCMTools*)
 All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app):
@@ -73,7 +74,7 @@ All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and i
 
 ![OpenCMTools Standalone Launcher](docs/assets/images/standalone-launcher.png)
 
-Target manual devices or MECM Device Collections, search all 51 endpoint tools, launch any of the 13 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
+Target manual devices or MECM Device Collections, search all 54 endpoint tools, launch any of the 13 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
 
 ---
 

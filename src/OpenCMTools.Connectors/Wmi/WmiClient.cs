@@ -231,15 +231,29 @@ namespace OpenCMTools.Connectors.Wmi
 
         public static DateTime? GetDmtfDateTime(IDictionary<string, object?> row, string key)
         {
-            var raw = GetString(row, key);
+            return row.TryGetValue(key, out var val) ? ParseDmtfDateTime(val) : null;
+        }
+
+        public static DateTime? ParseDmtfDateTime(object? rawValue)
+        {
+            var raw = rawValue?.ToString();
             if (string.IsNullOrWhiteSpace(raw)) return null;
+            var trimmed = raw!.Trim();
             try
             {
-                return ManagementDateTimeConverter.ToDateTime(raw);
+                return ManagementDateTimeConverter.ToDateTime(trimmed);
             }
             catch
             {
-                return DateTime.TryParse(raw, out var parsed) ? parsed : (DateTime?)null;
+                // Handle ConfigMgr DMTF strings with wildcard offset (e.g. 20261205020000.000000+***)
+                if (trimmed.Length >= 14 &&
+                    DateTime.TryParseExact(trimmed.Substring(0, 14), "yyyyMMddHHmmss",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AssumeLocal, out var exact))
+                {
+                    return exact;
+                }
+                return DateTime.TryParse(trimmed, out var parsed) ? parsed : (DateTime?)null;
             }
         }
     }

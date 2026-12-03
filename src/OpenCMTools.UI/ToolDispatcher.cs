@@ -165,6 +165,10 @@ namespace OpenCMTools.UI
                     LaunchForAll(devices, d => endpointService.OpenRemoteShareAsync(d, @"C$\Windows\CCM\Logs"));
                     break;
 
+                case ToolActionKeys.RemoteLogViewer:
+                    new RemoteLogViewerWindow(devices[0], new RemoteLogService(), settings).Show();
+                    break;
+
                 case ToolActionKeys.RefreshUpdatesComplianceState:
                     new BulkActionResultWindow("Refresh Updates Compliance State", devices, endpointService.RefreshUpdatesComplianceStateAsync, settings).Show();
                     break;
@@ -289,8 +293,16 @@ namespace OpenCMTools.UI
                     new RemoteWindowsSecurityWindow(devices, new RemoteWindowsSecurityService(endpointWmi), endpointService, adClient, smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings).Show();
                     break;
 
+                case ToolActionKeys.RemoteSupportLauncher:
+                    new RemoteSupportLauncherWindow(devices[0], new RemoteSupportService(), settingsService, settings, smsServer).Show();
+                    break;
+
                 case ToolActionKeys.OpenRegedit:
                     new RemoteRegistryWindow(devices, sysInfoCollector, settings).Show();
+                    break;
+
+                case ToolActionKeys.PendingRebootInspector:
+                    new PendingRebootWindow(devices, new PendingRebootService(endpointWmi, smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty), endpointService, smsServer ?? string.Empty, siteCode ?? string.Empty, settings).Show();
                     break;
 
                 case ToolActionKeys.PingSystems:

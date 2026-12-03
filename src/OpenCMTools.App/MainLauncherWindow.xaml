@@ -139,7 +139,7 @@
                 <WrapPanel x:Name="QuickAccessPanel" Orientation="Horizontal" />
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="Remote Tools (10)">
+            <TabItem Header="Remote Tools (11)">
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                 <WrapPanel x:Name="RemoteToolsPanel" Orientation="Horizontal" />
               </ScrollViewer>
@@ -149,12 +149,12 @@
                 <WrapPanel x:Name="ClientActionsPanel" Orientation="Horizontal" />
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="Client Tools (13)">
+            <TabItem Header="Client Tools (14)">
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                 <WrapPanel x:Name="ClientToolsPanel" Orientation="Horizontal" />
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="Device &amp; Power (6)">
+            <TabItem Header="Device &amp; Power (7)">
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                 <WrapPanel x:Name="DevicePowerPanel" Orientation="Horizontal" />
               </ScrollViewer>

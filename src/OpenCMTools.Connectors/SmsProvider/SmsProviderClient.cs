@@ -193,6 +193,15 @@ namespace OpenCMTools.Connectors.SmsProvider
                 var lookup = await _wmi.QueryAsync(server, ns,
                     $"SELECT ResourceID FROM SMS_R_System WHERE Name = '{EscapeWql(device.DisplayName)}'", ct: ct).ConfigureAwait(false);
                 resourceId = lookup.Select(r => WmiClient.GetString(r, "ResourceID")).FirstOrDefault();
+
+                // Fallback: if DisplayName was an FQDN (e.g. PC01.corp.local), look up by NetBIOS short name
+                if (string.IsNullOrWhiteSpace(resourceId) && device.DisplayName.Contains("."))
+                {
+                    var shortName = device.DisplayName.Split('.')[0];
+                    var shortLookup = await _wmi.QueryAsync(server, ns,
+                        $"SELECT ResourceID FROM SMS_R_System WHERE Name = '{EscapeWql(shortName)}'", ct: ct).ConfigureAwait(false);
+                    resourceId = shortLookup.Select(r => WmiClient.GetString(r, "ResourceID")).FirstOrDefault();
+                }
             }
 
             if (string.IsNullOrWhiteSpace(resourceId))
@@ -206,46 +215,182 @@ namespace OpenCMTools.Connectors.SmsProvider
                 $"SELECT CollectionID, IsDirect FROM SMS_FullCollectionMembership WHERE ResourceID = {resourceId}",
                 ct: ct).ConfigureAwait(false);
 
-            var results = new List<DeviceCollectionMembershipInfo>();
+            var membershipByColId = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in membershipRows)
             {
                 var colId = WmiClient.GetString(m, "CollectionID");
+                if (string.IsNullOrWhiteSpace(colId)) continue;
                 var isDirect = WmiClient.GetBool(m, "IsDirect");
+                if (!membershipByColId.TryGetValue(colId, out var existing) || isDirect)
+                {
+                    membershipByColId[colId] = isDirect;
+                }
+            }
 
+            if (membershipByColId.Count == 0)
+            {
+                return Array.Empty<DeviceCollectionMembershipInfo>();
+            }
+
+            var allColIds = membershipByColId.Keys.ToList();
+
+            // Batch SMS_Collection metadata lookups in chunks of 25 for fast production performance
+            var colMetaById = new Dictionary<string, (string Name, int MemberCount, string Comment)>(StringComparer.OrdinalIgnoreCase);
+            const int chunkSize = 25;
+            for (int i = 0; i < allColIds.Count; i += chunkSize)
+            {
+                ct.ThrowIfCancellationRequested();
+                var chunk = allColIds.Skip(i).Take(chunkSize).ToList();
+                var where = string.Join(" OR ", chunk.Select(id => $"CollectionID = '{EscapeWql(id)}'"));
                 var colRows = await _wmi.QueryAsync(
                     server,
                     ns,
-                    $"SELECT Name, MemberCount, Comment FROM SMS_Collection WHERE CollectionID = '{EscapeWql(colId)}'",
+                    $"SELECT CollectionID, Name, MemberCount, Comment FROM SMS_Collection WHERE {where}",
                     ct: ct).ConfigureAwait(false);
 
-                var col = colRows.FirstOrDefault();
-                var colName = col != null ? WmiClient.GetString(col, "Name", colId) : colId;
+                foreach (var c in colRows)
+                {
+                    var id = WmiClient.GetString(c, "CollectionID");
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        colMetaById[id] = (
+                            WmiClient.GetString(c, "Name", id),
+                            WmiClient.GetInt32(c, "MemberCount"),
+                            WmiClient.GetString(c, "Comment"));
+                    }
+                }
+            }
 
-                var mwList = new List<MaintenanceWindowInfo>();
+            // Materialize lazy ServiceWindows property via ManagementObject.Get() on SMS_CollectionSettings
+            // (WQL SELECT queries never populate ConfigMgr WMI lazy properties like ServiceWindows!)
+            var mwByColId = await QueryCollectionMaintenanceWindowsAsync(server, ns, allColIds, colMetaById, ct).ConfigureAwait(false);
+
+            var results = new List<DeviceCollectionMembershipInfo>(allColIds.Count);
+            foreach (var colId in allColIds)
+            {
+                var hasMeta = colMetaById.TryGetValue(colId, out var meta);
+                var colName = hasMeta ? meta.Name : colId;
+                var mwList = mwByColId.TryGetValue(colId, out var list) ? list : new List<MaintenanceWindowInfo>();
+
+                results.Add(new DeviceCollectionMembershipInfo
+                {
+                    DeviceName = device.DisplayName,
+                    CollectionId = colId,
+                    CollectionName = colName,
+                    MembershipType = membershipByColId[colId] ? "Direct" : "Query / Include",
+                    MemberCount = hasMeta ? meta.MemberCount : 0,
+                    Comment = hasMeta ? meta.Comment : string.Empty,
+                    MaintenanceWindows = mwList
+                });
+            }
+
+            return results.OrderBy(r => r.CollectionName, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private Task<Dictionary<string, List<MaintenanceWindowInfo>>> QueryCollectionMaintenanceWindowsAsync(
+            string server,
+            string ns,
+            IReadOnlyList<string> collectionIds,
+            IDictionary<string, (string Name, int MemberCount, string Comment)> colMetaById,
+            CancellationToken ct)
+        {
+            return Task.Run(() =>
+            {
+                var byColId = new Dictionary<string, List<MaintenanceWindowInfo>>(StringComparer.OrdinalIgnoreCase);
+                if (collectionIds == null || collectionIds.Count == 0) return byColId;
+
                 try
                 {
-                    var settingsRows = await _wmi.QueryAsync(
-                        server,
-                        ns,
-                        $"SELECT ServiceWindows FROM SMS_CollectionSettings WHERE CollectionID = '{EscapeWql(colId)}'",
-                        ct: ct).ConfigureAwait(false);
-
-                    foreach (var sr in settingsRows)
+                    var scope = _wmi.CreateScope(server, ns);
+                    const int chunkSize = 25;
+                    for (int i = 0; i < collectionIds.Count; i += chunkSize)
                     {
-                        if (sr.TryGetValue("ServiceWindows", out var swObj) && swObj is ManagementBaseObject[] swArr)
+                        ct.ThrowIfCancellationRequested();
+                        var chunk = collectionIds.Skip(i).Take(chunkSize).ToList();
+                        var where = string.Join(" OR ", chunk.Select(id => $"CollectionID = '{EscapeWql(id)}'"));
+                        var enumOptions = new EnumerationOptions
                         {
-                            foreach (var sw in swArr)
+                            ReturnImmediately = true,
+                            Rewindable = false,
+                            Timeout = _wmi.DefaultTimeout
+                        };
+
+                        using var searcher = new ManagementObjectSearcher(
+                            scope,
+                            new ObjectQuery($"SELECT * FROM SMS_CollectionSettings WHERE {where}"),
+                            enumOptions);
+                        using var found = searcher.Get();
+                        foreach (ManagementBaseObject baseObj in found)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            using (baseObj)
                             {
-                                mwList.Add(new MaintenanceWindowInfo
+                                if (baseObj is not ManagementObject settingsObj) continue;
+
+                                // Calling .Get() on the concrete SMS_CollectionSettings instance materializes lazy properties (ServiceWindows)
+                                try
                                 {
-                                    CollectionId = colId,
-                                    CollectionName = colName,
-                                    Name = sw["Name"]?.ToString() ?? string.Empty,
-                                    Description = sw["Description"]?.ToString() ?? string.Empty,
-                                    ServiceWindowType = MapServiceWindowType(Convert.ToInt32(sw["ServiceWindowType"] ?? 1)),
-                                    IsEnabled = Convert.ToBoolean(sw["IsEnabled"] ?? true),
-                                    DurationMinutes = Convert.ToInt32(sw["Duration"] ?? 0)
-                                });
+                                    settingsObj.Get();
+                                }
+                                catch
+                                {
+                                    continue;
+                                }
+
+                                var colId = settingsObj["CollectionID"]?.ToString() ?? string.Empty;
+                                if (string.IsNullOrWhiteSpace(colId)) continue;
+
+                                if (settingsObj["ServiceWindows"] is not ManagementBaseObject[] swArr || swArr.Length == 0)
+                                {
+                                    continue;
+                                }
+
+                                var colName = colMetaById.TryGetValue(colId, out var meta) ? meta.Name : colId;
+                                if (!byColId.TryGetValue(colId, out var list))
+                                {
+                                    list = new List<MaintenanceWindowInfo>();
+                                    byColId[colId] = list;
+                                }
+
+                                foreach (var sw in swArr)
+                                {
+                                    if (sw == null) continue;
+                                    using (sw)
+                                    {
+                                        int typeCode = 1;
+                                        try { if (sw["ServiceWindowType"] != null) typeCode = Convert.ToInt32(sw["ServiceWindowType"]); } catch { }
+
+                                        int recurrenceCode = 1;
+                                        try { if (sw["RecurrenceType"] != null) recurrenceCode = Convert.ToInt32(sw["RecurrenceType"]); } catch { }
+
+                                        bool isEnabled = true;
+                                        try { if (sw["IsEnabled"] != null) isEnabled = Convert.ToBoolean(sw["IsEnabled"]); } catch { }
+
+                                        int durationMin = 0;
+                                        try { if (sw["Duration"] != null) durationMin = Convert.ToInt32(sw["Duration"]); } catch { }
+
+                                        DateTime? startTime = null;
+                                        try { startTime = WmiClient.ParseDmtfDateTime(sw["StartTime"]); } catch { }
+
+                                        string swId = string.Empty;
+                                        try { swId = sw["ServiceWindowID"]?.ToString() ?? string.Empty; } catch { }
+
+                                        list.Add(new MaintenanceWindowInfo
+                                        {
+                                            ServiceWindowId = swId,
+                                            CollectionId = colId,
+                                            CollectionName = colName,
+                                            Name = sw["Name"]?.ToString() ?? string.Empty,
+                                            Description = sw["Description"]?.ToString() ?? string.Empty,
+                                            ServiceWindowType = MapServiceWindowType(typeCode),
+                                            Recurrence = MapRecurrenceType(recurrenceCode),
+                                            IsEnabled = isEnabled,
+                                            StartTime = startTime,
+                                            DurationMinutes = durationMin,
+                                            Source = "MECM"
+                                        });
+                                    }
+                                }
                             }
                         }
                     }
@@ -255,19 +400,8 @@ namespace OpenCMTools.Connectors.SmsProvider
                     // Maintenance windows optional if RBAC restricts SMS_CollectionSettings
                 }
 
-                results.Add(new DeviceCollectionMembershipInfo
-                {
-                    DeviceName = device.DisplayName,
-                    CollectionId = colId,
-                    CollectionName = colName,
-                    MembershipType = isDirect ? "Direct" : "Query / Include",
-                    MemberCount = col != null ? WmiClient.GetInt32(col, "MemberCount") : 0,
-                    Comment = col != null ? WmiClient.GetString(col, "Comment") : string.Empty,
-                    MaintenanceWindows = mwList
-                });
-            }
-
-            return results.OrderBy(r => r.CollectionName, StringComparer.OrdinalIgnoreCase).ToList();
+                return byColId;
+            }, ct);
         }
 
         public Task AddDevicesToCollectionAsync(
@@ -1473,9 +1607,22 @@ namespace OpenCMTools.Connectors.SmsProvider
         private static string MapServiceWindowType(int type) => type switch
         {
             1 => "All Deployments",
+            2 => "Programs",
+            3 => "Reboot Required",
             4 => "Software Updates",
             5 => "Task Sequences",
+            6 => "Correlated / All",
             _ => $"Type {type}"
+        };
+
+        private static string MapRecurrenceType(int recurrence) => recurrence switch
+        {
+            1 => "One-time",
+            2 => "Daily",
+            3 => "Weekly",
+            4 => "Monthly",
+            5 => "Monthly (Date)",
+            _ => string.Empty
         };
 
         private static string InferClassificationFromTitle(string? title)

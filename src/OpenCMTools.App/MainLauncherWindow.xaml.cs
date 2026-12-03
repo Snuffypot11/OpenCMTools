@@ -56,10 +56,11 @@ namespace OpenCMTools.App
             void Add(string cat, string name, string key, string iconKey, bool quick = false) =>
                 list.Add(new ToolCatalogEntry { Category = cat, DisplayName = name, ActionKey = key, IconKey = iconKey, ShowInQuickAccess = quick });
 
-            // 1. Remote Tools (10)
+            // 1. Remote Tools (11)
             Add("Remote Tools", "System Information", ToolActionKeys.SystemInformation, "ToolSystemInfo", quick: true);
             Add("Remote Tools", "Remote Software Center", ToolActionKeys.RemoteSoftwareCenter, "ToolSoftwareCenter", quick: true);
             Add("Remote Tools", "Remote Windows Security", ToolActionKeys.RemoteWindowsSecurity, "ToolWindowsSecurity", quick: true);
+            Add("Remote Tools", "Remote Support Launcher", ToolActionKeys.RemoteSupportLauncher, "ToolRemoteSupport", quick: true);
             Add("Remote Tools", "Remote Registry Editor", ToolActionKeys.OpenRegedit, "ToolRemoteRegistry", quick: true);
             Add("Remote Tools", "Remote Event Viewer", ToolActionKeys.RemoteEventViewer, "ToolRemoteEventViewer", quick: true);
             Add("Remote Tools", "Running Processes", ToolActionKeys.RunningProcesses, "ToolRunningProcesses", quick: true);
@@ -76,8 +77,9 @@ namespace OpenCMTools.App
                 Add("Client Actions", action.DisplayName, action.Key, "ToolClientAction", quick: quick);
             }
 
-            // 3. Client Tools (13)
+            // 3. Client Tools (14)
             Add("Client Tools", "Client Information", ToolActionKeys.ClientInformation, "ToolClientInfo", quick: true);
+            Add("Client Tools", "Remote Log Viewer", ToolActionKeys.RemoteLogViewer, "ToolRemoteLogViewer", quick: true);
             Add("Client Tools", "Show Collections - Advanced", ToolActionKeys.ShowCollectionsAdvanced, "ToolCollections");
             Add("Client Tools", "Add Device(s) to Collection", ToolActionKeys.AddDevicesToCollection, "ToolCollections");
             Add("Client Tools", "Device Status Messages", ToolActionKeys.DeviceStatusMessages, "ToolStatusMessages", quick: true);
@@ -91,8 +93,9 @@ namespace OpenCMTools.App
             Add("Client Tools", "Repair Client", ToolActionKeys.RepairClient, "ToolRepair");
             Add("Client Tools", "Uninstall SCCM Client", ToolActionKeys.UninstallSccmClient, "ToolUninstall");
 
-            // 4. Device & Power Tools (6)
+            // 4. Device & Power Tools (7)
             Add("Device & Power", "Ping System(s)", ToolActionKeys.PingSystems, "ToolPing", quick: true);
+            Add("Device & Power", "Pending Reboot & Maintenance Windows", ToolActionKeys.PendingRebootInspector, "ToolPendingReboot", quick: true);
             Add("Device & Power", "Wake On LAN", ToolActionKeys.WakeOnLan, "ToolWakeOnLan");
             Add("Device & Power", "Group Policy Update", ToolActionKeys.GroupPolicyUpdate, "ToolGroupPolicy");
             Add("Device & Power", "Send Notification", ToolActionKeys.SendNotification, "ToolNotification");

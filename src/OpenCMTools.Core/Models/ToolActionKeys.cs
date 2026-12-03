@@ -14,6 +14,7 @@ namespace OpenCMTools.Core.Models
         public const string ClientInformation = "ClientTool.ClientInformation";
         public const string OpenClientInstallLogs = "ClientTool.OpenClientInstallLogs";
         public const string OpenClientLogs = "ClientTool.OpenClientLogs";
+        public const string RemoteLogViewer = "ClientTool.RemoteLogViewer";
         public const string RefreshUpdatesComplianceState = "ClientTool.RefreshUpdatesComplianceState";
         public const string RemoteSoftwareCenter = "ClientTool.RemoteSoftwareCenter";
         public const string RerunDeployment = "ClientTool.RerunDeployment";
@@ -24,7 +25,7 @@ namespace OpenCMTools.Core.Models
         public const string RepairClient = "ClientTool.RepairClient";
         public const string UninstallSccmClient = "ClientTool.UninstallSccmClient";
 
-        // Console Tools (21)
+        // Console Tools (22)
         public const string AdSecurityGroups = "ConsoleTool.AdSecurityGroups";
         public const string ConnectToCShare = "ConsoleTool.ConnectToCShare";
         public const string DeleteFromActiveDirectory = "ConsoleTool.DeleteFromActiveDirectory";
@@ -37,6 +38,7 @@ namespace OpenCMTools.Core.Models
         public const string ManageComputer = "ConsoleTool.ManageComputer";
         public const string OpenEventViewer = "ConsoleTool.OpenEventViewer";
         public const string OpenRegedit = "ConsoleTool.OpenRegedit";
+        public const string PendingRebootInspector = "ConsoleTool.PendingRebootInspector";
         public const string PingSystems = "ConsoleTool.PingSystems";
         public const string RunningProcesses = "ConsoleTool.RunningProcesses";
         public const string SendNotification = "ConsoleTool.SendNotification";
@@ -47,7 +49,7 @@ namespace OpenCMTools.Core.Models
         public const string RestartSystems = "ConsoleTool.RestartSystems";
         public const string ShutdownSystems = "ConsoleTool.ShutdownSystems";
 
-        // Security Tools (5) + Remote Windows Security
+        // Security Tools (5) + Remote Windows Security / Event Viewer / Support Launcher
         public const string ViewLapsPassword = "SecurityTool.ViewLapsPassword";
         public const string ViewBitLockerRecoveryKey = "SecurityTool.ViewBitLockerRecoveryKey";
         public const string DefenderQuickScan = "SecurityTool.DefenderQuickScan";
@@ -55,6 +57,7 @@ namespace OpenCMTools.Core.Models
         public const string DefenderUpdateDefinitions = "SecurityTool.DefenderUpdateDefinitions";
         public const string RemoteWindowsSecurity = "RemoteTool.RemoteWindowsSecurity";
         public const string RemoteEventViewer = "RemoteTool.RemoteEventViewer";
+        public const string RemoteSupportLauncher = "RemoteTool.RemoteSupportLauncher";
 
         // Other top-level tools
         public const string DeviceStatusMessages = "Tool.DeviceStatusMessages";
@@ -92,6 +95,7 @@ namespace OpenCMTools.Core.Models
             map["Client Information"] = ClientInformation;
             map["Open Client Installation Log File Folder"] = OpenClientInstallLogs;
             map["Open Client Log File Folder"] = OpenClientLogs;
+            map["Remote Log Viewer"] = RemoteLogViewer;
             map["Refresh Updates Compliance State"] = RefreshUpdatesComplianceState;
             map["Remote Software Center"] = RemoteSoftwareCenter;
             map["Rerun Deployment"] = RerunDeployment;
@@ -118,6 +122,9 @@ namespace OpenCMTools.Core.Models
             map["Open Regedit"] = OpenRegedit;
             map["Remote Registry Editor"] = OpenRegedit;
             map["Remote Windows Security"] = RemoteWindowsSecurity;
+            map["Remote Support Launcher"] = RemoteSupportLauncher;
+            map["Pending Reboot and Maintenance Windows"] = PendingRebootInspector;
+            map["Pending Reboot & Maintenance Windows"] = PendingRebootInspector;
             map["Ping System(s)"] = PingSystems;
             map["Running Processes"] = RunningProcesses;
             map["Send Notification"] = SendNotification;

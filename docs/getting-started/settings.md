@@ -14,14 +14,14 @@ Settings are stored per-user as plain JSON in:
 
 ---
 
-## 1. External Tools (Optional PsExec)
+## 1. External Tools (Optional)
 
-OpenCMTools has **zero mandatory external dependencies**. Sysinternals **PsExec** is only needed if you want to use **Remote Tools → Interactive Command Prompt**.
+OpenCMTools has **zero mandatory external dependencies**. All optional external companions can be left blank for automatic detection (where supported) or pointed to a custom path:
 
-- **Path to PsExec.exe or PsExec64.exe:** Click **Browse...** to select your local copy of Sysinternals PsExec. Live validation confirms the file exists and warns if the filename is not `PsExec.exe` or `PsExec64.exe`.
-- **Run Interactive Command Prompt as Local SYSTEM (`-s`):** Passes `-s` to PsExec (enabled by default).
-- **Automatically pass `-accepteula`:** Suppresses the first-run Sysinternals EULA dialog.
-- **Additional PsExec Arguments:** Optional extra CLI flags appended before `cmd.exe`.
+- **Sysinternals PsExec (`PsExec.exe` / `PsExec64.exe`):** Only needed for **Remote Tools → Interactive Command Prompt**. Click **Browse...** to select your local copy, toggle **Run as Local SYSTEM (`-s`)** and **`-accepteula`**, or supply additional CLI flags.
+- **Microsoft CMTrace (`CMTrace.exe`):** Auto-detected from your MECM Admin Console `bin\`, `C:\Windows\CCM\`, Support Center, or `PATH`. Used by **Open in CMTrace** inside **Client Tools → Remote Log Viewer**.
+- **Microsoft OneTrace (`OneTrace.exe`):** Auto-detected from Configuration Manager Support Center / Admin Console paths. Used by **Open in OneTrace** inside **Client Tools → Remote Log Viewer**.
+- **MECM Remote Control Viewer (`CmRcViewer.exe`):** Auto-detected from `<AdminConsole>\bin\i386\CmRcViewer.exe` (via `SMS_ADMIN_UI_PATH` or standard console install directories). Used by **Remote Tools → Remote Support Launcher**.
 
 ---
 

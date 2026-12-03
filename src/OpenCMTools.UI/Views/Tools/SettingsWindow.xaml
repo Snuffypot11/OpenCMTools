@@ -13,26 +13,55 @@
     </StackPanel>
 
     <TabControl Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}">
-      <!-- Tab 1: External Tools (Optional PsExec) -->
-      <TabItem Header="External Tools (PsExec)">
-        <StackPanel Margin="16">
-          <TextBlock Text="Optional External Tool — Sysinternals PsExec" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
-          <TextBlock Text="OpenCMTools has zero mandatory external dependencies. PsExec is only required if you want to use Remote Tools → Interactive Command Prompt."
-                     TextWrapping="Wrap" Margin="0,6,0,14" Foreground="{DynamicResource SecondaryTextBrush}" />
+      <!-- Tab 1: External Tools (Optional PsExec, CMTrace, OneTrace, CmRcViewer) -->
+      <TabItem Header="External Tools">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="16">
+            <TextBlock Text="Optional External Tools" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+            <TextBlock Text="OpenCMTools has zero mandatory external dependencies. Configure optional paths below or leave Microsoft MECM tools blank to use automatic detection."
+                       TextWrapping="Wrap" Margin="0,6,0,14" Foreground="{DynamicResource SecondaryTextBrush}" />
 
-          <TextBlock Text="Path to PsExec.exe or PsExec64.exe:" Margin="0,0,0,4" />
-          <DockPanel Margin="0,0,0,6">
-            <Button Content="Browse..." DockPanel.Dock="Right" Margin="8,0,0,0" Style="{DynamicResource StandardButton}" Click="BrowsePsExec_Click" />
-            <TextBox x:Name="PsExecPathBox" Padding="6,4" TextChanged="PsExecPathBox_TextChanged" />
-          </DockPanel>
-          <TextBlock x:Name="PsExecStatusText" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
+            <TextBlock Text="Sysinternals PsExec (Interactive Command Prompt):" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <DockPanel Margin="0,0,0,4">
+              <Button Content="Browse..." DockPanel.Dock="Right" Margin="8,0,0,0" Style="{DynamicResource StandardButton}" Click="BrowsePsExec_Click" />
+              <TextBox x:Name="PsExecPathBox" Padding="6,4" TextChanged="PsExecPathBox_TextChanged" />
+            </DockPanel>
+            <TextBlock x:Name="PsExecStatusText" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8" />
 
-          <CheckBox x:Name="PsExecSystemCheck" Content="Run Interactive Command Prompt as Local SYSTEM (-s)" Margin="0,4" />
-          <CheckBox x:Name="PsExecEulaCheck" Content="Automatically pass -accepteula" Margin="0,4" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+              <CheckBox x:Name="PsExecSystemCheck" Content="Run as Local SYSTEM (-s)" Margin="0,0,16,0" />
+              <CheckBox x:Name="PsExecEulaCheck" Content="Pass -accepteula" />
+            </StackPanel>
 
-          <TextBlock Text="Additional PsExec Arguments (optional):" Margin="0,12,0,4" />
-          <TextBox x:Name="PsExecArgsBox" Padding="6,4" />
-        </StackPanel>
+            <DockPanel Margin="0,0,0,14">
+              <TextBlock Text="Extra PsExec Args:" Width="125" VerticalAlignment="Center" />
+              <TextBox x:Name="PsExecArgsBox" Padding="6,4" />
+            </DockPanel>
+
+            <Separator Margin="0,0,0,12" />
+
+            <TextBlock Text="Microsoft CMTrace.exe (optional override; auto-detected if blank):" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <DockPanel Margin="0,0,0,4">
+              <Button Content="Browse..." DockPanel.Dock="Right" Margin="8,0,0,0" Style="{DynamicResource StandardButton}" Click="BrowseCmTrace_Click" />
+              <TextBox x:Name="CmTracePathBox" Padding="6,4" TextChanged="OptionalTools_TextChanged" />
+            </DockPanel>
+            <TextBlock x:Name="CmTraceStatusText" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+            <TextBlock Text="Microsoft OneTrace.exe (optional override; auto-detected if blank):" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <DockPanel Margin="0,0,0,4">
+              <Button Content="Browse..." DockPanel.Dock="Right" Margin="8,0,0,0" Style="{DynamicResource StandardButton}" Click="BrowseOneTrace_Click" />
+              <TextBox x:Name="OneTracePathBox" Padding="6,4" TextChanged="OptionalTools_TextChanged" />
+            </DockPanel>
+            <TextBlock x:Name="OneTraceStatusText" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+            <TextBlock Text="MECM Remote Control — CmRcViewer.exe (optional override; auto-detected if blank):" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <DockPanel Margin="0,0,0,4">
+              <Button Content="Browse..." DockPanel.Dock="Right" Margin="8,0,0,0" Style="{DynamicResource StandardButton}" Click="BrowseCmRcViewer_Click" />
+              <TextBox x:Name="CmRcViewerPathBox" Padding="6,4" TextChanged="OptionalTools_TextChanged" />
+            </DockPanel>
+            <TextBlock x:Name="CmRcViewerStatusText" FontSize="11.5" TextWrapping="Wrap" />
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <!-- Tab 2: Connections & Concurrency -->

@@ -86,6 +86,9 @@
             <ListBoxItem Tag="Batteries">
               <StackPanel Orientation="Horizontal"><controls:VectorIcon IconKey="SysBattery" Width="17" Height="17" Margin="0,0,10,0" VerticalAlignment="Center" /><TextBlock Text="Batteries" VerticalAlignment="Center" /></StackPanel>
             </ListBoxItem>
+            <ListBoxItem Tag="Network">
+              <StackPanel Orientation="Horizontal"><controls:VectorIcon IconKey="SysNetwork" Width="17" Height="17" Margin="0,0,10,0" VerticalAlignment="Center" /><TextBlock Text="Network" VerticalAlignment="Center" /></StackPanel>
+            </ListBoxItem>
           </ListBox>
         </DockPanel>
       </Border>
@@ -109,6 +112,7 @@
                       Checked="GroupByItemCheckBox_Changed"
                       Unchecked="GroupByItemCheckBox_Changed" />
             <Button x:Name="RefreshButton" Content="Refresh" Style="{DynamicResource StandardButton}" Margin="8,0,0,0" Click="Refresh_Click" />
+            <Button x:Name="FlushDnsButton" Content="Flush DNS" Style="{DynamicResource PrimaryButton}" Margin="6,0,0,0" Visibility="Collapsed" ToolTip="Run ipconfig /flushdns on the targeted device(s)" Click="FlushDns_Click" />
             <Button x:Name="UninstallAppButton" Content="Uninstall" Style="{DynamicResource DangerButton}" Margin="6,0,0,0" Visibility="Collapsed" Click="UninstallApp_Click" />
             <Button x:Name="StartServiceButton" Content="Start" Style="{DynamicResource StandardButton}" Margin="6,0,0,0" Visibility="Collapsed" Click="StartService_Click" />
             <Button x:Name="StopServiceButton" Content="Stop" Style="{DynamicResource StandardButton}" Margin="6,0,0,0" Visibility="Collapsed" Click="StopService_Click" />
@@ -273,6 +277,25 @@
               <DataGridTextColumn Header="Design (mWh)" Binding="{Binding DesignCapacityMwh}" Width="105" />
               <DataGridTextColumn Header="Full Charge (mWh)" Binding="{Binding FullChargeCapacityMwh}" Width="125" />
               <DataGridTextColumn Header="Health %" Binding="{Binding HealthPercent}" Width="*" MinWidth="110" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Tab 11: Network -->
+          <DataGrid x:Name="NetworkGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Visibility="Collapsed">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Device" Binding="{Binding DeviceName}" Width="120" />
+              <DataGridTextColumn Header="Alias" Binding="{Binding InterfaceAlias}" Width="115" />
+              <DataGridTextColumn Header="Adapter" Binding="{Binding AdapterName}" Width="200" />
+              <DataGridTextColumn Header="IPv4" Binding="{Binding IPv4Addresses}" Width="125" />
+              <DataGridTextColumn Header="Subnet" Binding="{Binding SubnetMask}" Width="115" />
+              <DataGridTextColumn Header="Gateway" Binding="{Binding DefaultGateway}" Width="115" />
+              <DataGridTextColumn Header="DNS Servers" Binding="{Binding DnsServers}" Width="165" />
+              <DataGridTextColumn Header="DHCP" Binding="{Binding DhcpSummary}" Width="125" />
+              <DataGridTextColumn Header="Lease Expires" Binding="{Binding DhcpLeaseExpires, StringFormat=yyyy-MM-dd HH:mm}" Width="125" />
+              <DataGridTextColumn Header="MAC Address" Binding="{Binding MacAddress}" Width="130" />
+              <DataGridTextColumn Header="Link Speed" Binding="{Binding LinkSpeed}" Width="85" />
+              <DataGridTextColumn Header="VPN" Binding="{Binding VpnStatus}" Width="105" />
+              <DataGridTextColumn Header="IPv6" Binding="{Binding IPv6Addresses}" Width="180" />
             </DataGrid.Columns>
           </DataGrid>
 

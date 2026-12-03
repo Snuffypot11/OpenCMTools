@@ -136,4 +136,30 @@ namespace OpenCMTools.Core.Models
                 ? Math.Round((FullChargeCapacityMwh.Value / (double)DesignCapacityMwh.Value) * 100.0, 1)
                 : null;
     }
+
+    public sealed class NetworkAdapterInfo
+    {
+        public string DeviceName { get; set; } = string.Empty;
+        public string AdapterName { get; set; } = string.Empty;
+        public string InterfaceAlias { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string IPv4Addresses { get; set; } = string.Empty;
+        public string IPv6Addresses { get; set; } = string.Empty;
+        public string SubnetMask { get; set; } = string.Empty;
+        public string DefaultGateway { get; set; } = string.Empty;
+        public string DnsServers { get; set; } = string.Empty;
+        public bool DhcpEnabled { get; set; }
+        public string DhcpServer { get; set; } = string.Empty;
+        public DateTime? DhcpLeaseObtained { get; set; }
+        public DateTime? DhcpLeaseExpires { get; set; }
+        public string MacAddress { get; set; } = string.Empty;
+        public string LinkSpeed { get; set; } = string.Empty;
+        public bool IsVpn { get; set; }
+        public string VpnStatus => IsVpn ? (string.IsNullOrWhiteSpace(VpnHint) ? "Yes (VPN)" : $"Yes ({VpnHint})") : "No";
+        public string VpnHint { get; set; } = string.Empty;
+        public string DnsDomain { get; set; } = string.Empty;
+        public string DhcpSummary => DhcpEnabled
+            ? (string.IsNullOrWhiteSpace(DhcpServer) ? "DHCP" : $"DHCP ({DhcpServer})")
+            : "Static";
+    }
 }

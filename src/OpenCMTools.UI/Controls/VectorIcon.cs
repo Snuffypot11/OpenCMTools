@@ -191,7 +191,22 @@ namespace OpenCMTools.UI.Controls
                 "M 4,7.5 H 18 V 16.5 H 4 Z M 18,10.5 H 20.5 V 13.5 H 18 M 7,10 V 14 M 10.5,10 V 14"),
             ["SysDrivers"] = new IconSpec(PurpleLight, PurpleDark,
                 "M 6,6 H 18 V 18 H 6 Z",
-                "M 6,6 H 18 V 18 H 6 Z M 9,3 V 6 M 15,3 V 6 M 9,18 V 21 M 15,18 V 21 M 3,9 H 6 M 3,15 H 6 M 18,9 H 21 M 18,15 H 21")
+                "M 6,6 H 18 V 18 H 6 Z M 9,3 V 6 M 15,3 V 6 M 9,18 V 21 M 15,18 V 21 M 3,9 H 6 M 3,15 H 6 M 18,9 H 21 M 18,15 H 21"),
+            ["SysNetwork"] = new IconSpec(TealLight, TealDark,
+                "M 4,4.5 H 11 V 10 H 4 Z M 13,14 H 20 V 19.5 H 13 Z",
+                "M 4,4.5 H 11 V 10 H 4 Z M 13,14 H 20 V 19.5 H 13 Z M 11,7.2 H 16.5 V 14 M 7.5,10 V 16.8 H 13"),
+            ["ToolRemoteLogViewer"] = new IconSpec(BlueLight, BlueDark,
+                "M 4.5,3.5 H 16.5 V 20.5 H 4.5 Z",
+                "M 4.5,3.5 H 16.5 V 20.5 H 4.5 Z M 7.5,8 H 13.5 M 7.5,11.5 H 12.5 M 7.5,15 H 10.5 M 15.5,13 A 3,3 0 1 0 15.5,19 A 3,3 0 1 0 15.5,13 Z M 17.8,18.3 L 20.5,21"),
+            ["ToolCmTrace"] = new IconSpec(TealLight, TealDark,
+                "M 4,4.5 H 19 V 19.5 H 4 Z",
+                "M 4,4.5 H 19 V 19.5 H 4 Z M 7,9 H 14 M 7,12.5 H 16 M 7,16 H 12 M 16.5,7.5 L 19.5,4.5 M 16.5,4.5 H 19.5 V 7.5"),
+            ["ToolRemoteSupport"] = new IconSpec(GreenLight, GreenDark,
+                "M 3.5,4.5 H 20.5 V 15.5 H 3.5 Z",
+                "M 3.5,4.5 H 20.5 V 15.5 H 3.5 Z M 8.5,19 H 15.5 M 12,15.5 V 19 M 9.5,8.2 A 1.8,1.8 0 1 0 9.5,11.8 A 1.8,1.8 0 1 0 9.5,8.2 Z M 13.2,8.5 L 17.5,10.5 L 15.2,11.5 L 14.3,13.8 Z"),
+            ["ToolPendingReboot"] = new IconSpec(AmberLight, AmberDark,
+                "M 12,5 A 7,7 0 1 0 12,19 A 7,7 0 1 0 12,5 Z",
+                "M 19,12 A 7,7 0 1 1 12,5 M 12,5 H 16.5 M 12,5 L 14.5,2.5 M 12,9 V 12.5 L 14.5,14")
         };
 
         public static readonly DependencyProperty IconKeyProperty =

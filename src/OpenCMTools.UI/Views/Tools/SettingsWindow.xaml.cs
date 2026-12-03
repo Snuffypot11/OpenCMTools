@@ -37,6 +37,9 @@ namespace OpenCMTools.UI.Views.Tools
             PsExecSystemCheck.IsChecked = _settings.PsExecRunAsSystem;
             PsExecEulaCheck.IsChecked = _settings.PsExecAcceptEula;
             PsExecArgsBox.Text = _settings.PsExecAdditionalArgs;
+            CmTracePathBox.Text = _settings.CmTracePath ?? string.Empty;
+            OneTracePathBox.Text = _settings.OneTracePath ?? string.Empty;
+            CmRcViewerPathBox.Text = _settings.CmRcViewerPath ?? string.Empty;
 
             TransportCombo.SelectedItem = _settings.TransportPreference;
             TimeoutBox.Text = _settings.ConnectionTimeoutSeconds.ToString();
@@ -57,6 +60,7 @@ namespace OpenCMTools.UI.Views.Tools
             InstalledVersionText.Text = $"Installed: v{GitHubUpdateChecker.GetCurrentVersionString(typeof(SettingsWindow).Assembly)}";
 
             try { UpdatePsExecValidation(); } catch { }
+            try { UpdateOptionalToolValidations(); } catch { }
             try { UpdateRepoValidation(); } catch { }
 
             Loaded += (_, __) => UpdateConsoleIconSyncHintAsync();
@@ -187,9 +191,47 @@ namespace OpenCMTools.UI.Views.Tools
             }
         }
 
+        private void BrowseCmTrace_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Select Microsoft CMTrace Executable",
+                Filter = "CMTrace (CMTrace.exe)|CMTrace.exe|All Executables (*.exe)|*.exe"
+            };
+            if (dlg.ShowDialog(this) == true) CmTracePathBox.Text = dlg.FileName;
+        }
+
+        private void BrowseOneTrace_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Select Microsoft OneTrace Executable",
+                Filter = "OneTrace (OneTrace.exe)|OneTrace.exe|All Executables (*.exe)|*.exe"
+            };
+            if (dlg.ShowDialog(this) == true) OneTracePathBox.Text = dlg.FileName;
+        }
+
+        private void BrowseCmRcViewer_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Select MECM Remote Control Viewer (CmRcViewer.exe)",
+                Filter = "CmRcViewer (CmRcViewer.exe)|CmRcViewer.exe|All Executables (*.exe)|*.exe"
+            };
+            if (dlg.ShowDialog(this) == true) CmRcViewerPathBox.Text = dlg.FileName;
+        }
+
         private void PsExecPathBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
         {
             if (PsExecStatusText != null) UpdatePsExecValidation();
+        }
+
+        private void OptionalTools_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (CmTraceStatusText != null && OneTraceStatusText != null && CmRcViewerStatusText != null)
+            {
+                UpdateOptionalToolValidations();
+            }
         }
 
         private void UpdateRepoBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -200,22 +242,34 @@ namespace OpenCMTools.UI.Views.Tools
         private void UpdatePsExecValidation()
         {
             var validation = SettingsService.ValidatePsExecPath(PsExecPathBox.Text);
-            PsExecStatusText.Text = validation.Message;
-            if (!validation.IsConfigured)
+            ApplyValidationText(PsExecStatusText, validation);
+        }
+
+        private void UpdateOptionalToolValidations()
+        {
+            ApplyValidationText(CmTraceStatusText, ExternalToolLocator.ValidateOptionalTool(CmTracePathBox.Text, ExternalToolLocator.AutoDetectCmTracePath(), "CMTrace.exe", "CMTrace.exe"));
+            ApplyValidationText(OneTraceStatusText, ExternalToolLocator.ValidateOptionalTool(OneTracePathBox.Text, ExternalToolLocator.AutoDetectOneTracePath(), "OneTrace.exe", "OneTrace.exe"));
+            ApplyValidationText(CmRcViewerStatusText, ExternalToolLocator.ValidateOptionalTool(CmRcViewerPathBox.Text, ExternalToolLocator.AutoDetectCmRcViewerPath(), "CmRcViewer.exe", "CmRcViewer.exe"));
+        }
+
+        private void ApplyValidationText(System.Windows.Controls.TextBlock target, PsExecValidationResult validation)
+        {
+            target.Text = validation.Message;
+            if (!validation.IsConfigured && !validation.IsValid)
             {
-                PsExecStatusText.Foreground = (Brush)(TryFindResource("SecondaryTextBrush") ?? Brushes.Gray);
+                target.Foreground = (Brush)(TryFindResource("SecondaryTextBrush") ?? Brushes.Gray);
             }
             else if (!validation.IsValid)
             {
-                PsExecStatusText.Foreground = (Brush)(TryFindResource("DangerBrush") ?? Brushes.Crimson);
+                target.Foreground = (Brush)(TryFindResource("DangerBrush") ?? Brushes.Crimson);
             }
             else if (validation.IsWarning)
             {
-                PsExecStatusText.Foreground = (Brush)(TryFindResource("WarningBrush") ?? Brushes.DarkOrange);
+                target.Foreground = (Brush)(TryFindResource("WarningBrush") ?? Brushes.DarkOrange);
             }
             else
             {
-                PsExecStatusText.Foreground = (Brush)(TryFindResource("SuccessBrush") ?? Brushes.ForestGreen);
+                target.Foreground = (Brush)(TryFindResource("SuccessBrush") ?? Brushes.ForestGreen);
             }
         }
 
@@ -277,6 +331,9 @@ namespace OpenCMTools.UI.Views.Tools
                 _settings.PsExecRunAsSystem = PsExecSystemCheck.IsChecked == true;
                 _settings.PsExecAcceptEula = PsExecEulaCheck.IsChecked == true;
                 _settings.PsExecAdditionalArgs = PsExecArgsBox.Text ?? string.Empty;
+                _settings.CmTracePath = CmTracePathBox.Text;
+                _settings.OneTracePath = OneTracePathBox.Text;
+                _settings.CmRcViewerPath = CmRcViewerPathBox.Text;
 
                 if (TransportCombo.SelectedItem is RemoteTransportPreference tp) _settings.TransportPreference = tp;
                 if (int.TryParse(TimeoutBox.Text, out var timeout)) _settings.ConnectionTimeoutSeconds = timeout;

@@ -6,16 +6,17 @@ All interactive remote inspection, troubleshooting, and session tools are consol
 
 ## System Information (Multi-Device)
 
-Inspect and manage 10 categories of live system data across one device, multiple selected devices, or an entire Device Collection.
+Inspect and manage 11 categories of live system data across one device, multiple selected devices, or an entire Device Collection.
 
 ![System Information (Multi-Device)](../assets/images/tool-system-information.png)
 
-### Included Tabs (10)
+### Included Tabs (11)
 | Tab | Data Source | Multi-Device View & Actions |
 |---|---|---|
 | **Operating Systems** | `Win32_OperatingSystem`, `Win32_ComputerSystem` | Side-by-side comparison across devices (OS caption, version, build, architecture, install date, last boot, logged-on user) |
 | **Hardware** | `Win32_ComputerSystem`, `Win32_BIOS`, `Win32_Processor`, `Win32_OperatingSystem`, TPM | Manufacturer, model, serial number, BIOS, CPU, RAM (GB), TPM |
 | **Disks** | `Win32_LogicalDisk` | Drive letter, label, filesystem, total size, free space, % free |
+| **Network** | `Win32_NetworkAdapterConfiguration`, `Win32_NetworkAdapter` | Adapter/interface name, connection status, VPN detection badge (Cisco AnyConnect, GlobalProtect, WireGuard, OpenVPN, FortiClient, Pulse/Ivanti, Zscaler, WAN Miniport, etc.), IPv4/IPv6 addresses, subnet mask, default gateway, DNS servers, DHCP server & lease obtained/expires, MAC address, and link speed; includes a contextual **Flush DNS** (`ipconfig /flushdns`) action button across targeted devices |
 | **Applications** | Remote Registry `Uninstall` keys *(safe — never queries `Win32_Product`)* | Grouped by app + version; searchable; **Uninstall** selected apps across checked devices |
 | **Windows Updates** | `Win32_QuickFixEngineering` | Grouped by KB ID (`HotFixId`) with description and install date |
 | **Services** | `Win32_Service` | Grouped by service; **Start**, **Stop**, and **Restart** across checked devices |
@@ -27,6 +28,8 @@ Inspect and manage 10 categories of live system data across one device, multiple
 - **Group by Item Toggle:** On by default for multi-device views on the 6 groupable tabs (`Applications`, `Windows Updates`, `Services`, `Drivers`, `User Profiles`, `Local Group Members`); uncheck to switch to a flat list.
 - **Cached Tab Loads & Refresh:** Switching tabs caches results for snappy navigation; click **Refresh** to re-query live.
 - **Export to CSV:** Exports the current tab across all loaded devices.
+
+![System Information — Network Tab](../assets/images/tool-system-info-network.png)
 
 ---
 
@@ -60,6 +63,24 @@ Audit and remediate endpoint security posture across one or many devices simulta
 | **Defender Exclusions** | Configured Path, Extension, Process, and IP Address exclusions | Audit & CSV export |
 | **Windows Firewall** | Domain, Private, and Public profile enabled states and default Inbound/Outbound actions *(queried from `ActiveStore` to reflect GPO/MDM overrides)* | Audit & CSV export |
 | **Firewall Rules** | Display name, Action (`Allow`/`Block`), Direction (`Inbound`/`Outbound`), Profiles, Enabled state (`root\StandardCimv2:MSFT_NetFirewallRule`) | **Enable Rule**, **Disable Rule** |
+
+---
+
+## Remote Support Launcher *(Single Device Only)*
+
+Unified helpdesk session inspector and quick support launcher built natively on Windows Terminal Services (`wtsapi32.dll`).
+
+![Remote Support Launcher](../assets/images/tool-remote-support-launcher.png)
+
+### Session Inspection & Management
+- Lists all **Active** and **Disconnected** user sessions (`Session ID`, `User`, `State`, `Session Name`, `Client Name`, `Logon Time`, `Idle Time`).
+- **Send Message:** Delivers an interactive Windows dialog directly to the selected session (`WTSSendMessage`).
+- **Disconnect Session** and **Log Off Session:** Gracefully disconnect or log off a stuck user session *(both prompt for confirmation)*.
+
+### Quick Support Launchers
+- **MECM Remote Control (`CmRcViewer.exe`):** Auto-detected from the local MECM Admin Console directory (or overridden in **Settings → External Tools**).
+- **Remote Desktop (RDP):** Launches `mstsc.exe /v:<host>`.
+- **RDP Shadow Selected Session:** Launches `mstsc.exe /v:<host> /shadow:<id>` with two checkboxes — **Allow Control (`/control`)** and **Require User Consent**, **both enabled by default**. Unchecking **Require User Consent** displays an amber warning banner and prompts for explicit confirmation reminding the technician to inform the signed-in user before connecting with `/noConsentPrompt`.
 
 ---
 

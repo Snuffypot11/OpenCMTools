@@ -50,6 +50,7 @@ namespace OpenCMTools.UI.Views
         private List<UserProfileInfo> _profileItems = new List<UserProfileInfo>();
         private List<LocalGroupMemberInfo> _groupItems = new List<LocalGroupMemberInfo>();
         private List<BatteryInfo> _batteryItems = new List<BatteryInfo>();
+        private List<NetworkAdapterInfo> _networkItems = new List<NetworkAdapterInfo>();
 
         public SystemInfoWindow(IReadOnlyList<TargetDevice> devices, ISystemInfoCollector collector, OpenCMToolsSettings settings)
         {
@@ -161,7 +162,9 @@ namespace OpenCMTools.UI.Views
             ProfilesGrid.Visibility = !useGrouped && _activeTab == "UserProfiles" ? Visibility.Visible : Visibility.Collapsed;
             LocalGroupsGrid.Visibility = !useGrouped && _activeTab == "LocalGroups" ? Visibility.Visible : Visibility.Collapsed;
             BatteriesGrid.Visibility = !useGrouped && _activeTab == "Batteries" ? Visibility.Visible : Visibility.Collapsed;
+            NetworkGrid.Visibility = !useGrouped && _activeTab == "Network" ? Visibility.Visible : Visibility.Collapsed;
 
+            FlushDnsButton.Visibility = _activeTab == "Network" ? Visibility.Visible : Visibility.Collapsed;
             UninstallAppButton.Visibility = _activeTab == "Applications" ? Visibility.Visible : Visibility.Collapsed;
             var isSvc = _activeTab == "Services" ? Visibility.Visible : Visibility.Collapsed;
             StartServiceButton.Visibility = isSvc;
@@ -374,6 +377,12 @@ namespace OpenCMTools.UI.Views
                         _batteryItems = (await QueryAllAsync(async d => (IEnumerable<BatteryInfo>)await _collector.GetBatteriesAsync(d)))
                             .OrderBy(x => x.DeviceName, StringComparer.OrdinalIgnoreCase).ToList();
                         break;
+                    case "Network":
+                        _networkItems = (await QueryAllAsync(async d => (IEnumerable<NetworkAdapterInfo>)await _collector.GetNetworkAdaptersAsync(d)))
+                            .OrderBy(x => x.DeviceName, StringComparer.OrdinalIgnoreCase)
+                            .ThenByDescending(x => !string.IsNullOrWhiteSpace(x.DefaultGateway))
+                            .ThenBy(x => x.InterfaceAlias, StringComparer.OrdinalIgnoreCase).ToList();
+                        break;
                 }
 
                 _loadedTabs.Add(_activeTab);
@@ -532,6 +541,16 @@ namespace OpenCMTools.UI.Views
                     StatusSummaryText.Text = $"{rows.Count} battery record(s)";
                     break;
                 }
+                case "Network":
+                {
+                    var rows = _networkItems.Where(x => MatchesDevice(x.DeviceName) && MatchesText(x.DeviceName, x.AdapterName, x.InterfaceAlias, x.IPv4Addresses, x.IPv6Addresses, x.DefaultGateway, x.DnsServers, x.MacAddress, x.VpnStatus)).ToList();
+                    NetworkGrid.ItemsSource = rows;
+                    var vpnCount = rows.Count(r => r.IsVpn);
+                    StatusSummaryText.Text = vpnCount > 0
+                        ? $"{rows.Count} network adapter(s) ({vpnCount} VPN detected)"
+                        : $"{rows.Count} network adapter(s)";
+                    break;
+                }
             }
         }
 
@@ -547,6 +566,34 @@ namespace OpenCMTools.UI.Views
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplySearchFilter();
 
         private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadActiveTabAsync(forceRefresh: true);
+
+        private async void FlushDns_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedDevices = NetworkGrid.SelectedItems.OfType<NetworkAdapterInfo>()
+                .Select(n => n.DeviceName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(ResolveDevice)
+                .Where(d => d != null)
+                .Cast<TargetDevice>()
+                .ToList();
+
+            var scope = selectedDevices.Count > 0 ? selectedDevices : ActiveScopeDevices.ToList();
+            if (scope.Count == 0) return;
+
+            var targets = scope.Select(d => new CheckedPayloadEntry<string> { DeviceName = d.DisplayName, Payload = d.DisplayName }).ToList();
+            int succeeded = 0;
+            await RunBulkTargetActionAsync("Flushing DNS cache", targets, async (dev, _) =>
+            {
+                var res = await _collector.FlushDnsAsync(dev);
+                if (!res.IsSuccess)
+                {
+                    throw new InvalidOperationException(res.Message);
+                }
+                Interlocked.Increment(ref succeeded);
+            });
+
+            StatusSummaryText.Text = $"Flushed DNS cache on {succeeded} of {scope.Count} device(s).";
+        }
 
         private async void LocalGroupCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -888,6 +935,26 @@ namespace OpenCMTools.UI.Views
                         new CsvColumn<BatteryInfo>("Design (mWh)", x => x.DesignCapacityMwh),
                         new CsvColumn<BatteryInfo>("Full Charge (mWh)", x => x.FullChargeCapacityMwh),
                         new CsvColumn<BatteryInfo>("Health %", x => x.HealthPercent)
+                    });
+                    break;
+                case "Network":
+                    CsvExporter.WriteToFile(dlg.FileName, _networkItems, new[]
+                    {
+                        new CsvColumn<NetworkAdapterInfo>("Device", x => x.DeviceName),
+                        new CsvColumn<NetworkAdapterInfo>("Alias", x => x.InterfaceAlias),
+                        new CsvColumn<NetworkAdapterInfo>("Adapter", x => x.AdapterName),
+                        new CsvColumn<NetworkAdapterInfo>("Status", x => x.Status),
+                        new CsvColumn<NetworkAdapterInfo>("IPv4", x => x.IPv4Addresses),
+                        new CsvColumn<NetworkAdapterInfo>("Subnet", x => x.SubnetMask),
+                        new CsvColumn<NetworkAdapterInfo>("Gateway", x => x.DefaultGateway),
+                        new CsvColumn<NetworkAdapterInfo>("DNS Servers", x => x.DnsServers),
+                        new CsvColumn<NetworkAdapterInfo>("DHCP", x => x.DhcpSummary),
+                        new CsvColumn<NetworkAdapterInfo>("DHCP Lease Obtained", x => x.DhcpLeaseObtained),
+                        new CsvColumn<NetworkAdapterInfo>("DHCP Lease Expires", x => x.DhcpLeaseExpires),
+                        new CsvColumn<NetworkAdapterInfo>("MAC Address", x => x.MacAddress),
+                        new CsvColumn<NetworkAdapterInfo>("Link Speed", x => x.LinkSpeed),
+                        new CsvColumn<NetworkAdapterInfo>("VPN", x => x.VpnStatus),
+                        new CsvColumn<NetworkAdapterInfo>("IPv6", x => x.IPv6Addresses)
                     });
                     break;
                 default:
