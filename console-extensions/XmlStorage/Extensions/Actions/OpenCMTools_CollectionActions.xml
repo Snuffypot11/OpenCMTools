@@ -358,6 +358,24 @@
             <Method>Execute</Method>
             </ActionAssembly>
           </ActionDescription>
+        <ActionDescription Class="AssemblyType" DisplayName="Pending Reboot and Maintenance Windows" MnemonicDisplayName="Pending Reboot and Maintenance Windows" Description="Inspect pending reboot reasons and MECM Maintenance Windows across collection">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <ImagesDescription>
+            <ResourceAssembly>
+              <Assembly>OpenCMTools.Icons.dll</Assembly>
+              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+              </ResourceAssembly>
+            <ImageResourceName>ToolPendingReboot</ImageResourceName>
+            </ImagesDescription>
+          <ActionAssembly>
+            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
+            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
+            <Method>Execute</Method>
+            </ActionAssembly>
+          </ActionDescription>
         <ActionDescription Class="AssemblyType" DisplayName="Wake On LAN" MnemonicDisplayName="Wake On LAN" Description="Send Wake-on-LAN to all members in collection">
           <ShowOn>
             <string>ContextMenu</string>

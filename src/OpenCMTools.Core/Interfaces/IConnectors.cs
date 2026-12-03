@@ -77,6 +77,8 @@ namespace OpenCMTools.Core.Interfaces
         Task<IReadOnlyList<LocalGroupMemberInfo>> GetLocalGroupMembersAsync(TargetDevice device, string groupName, CancellationToken ct = default);
         Task<ActionExecutionResult> ModifyLocalGroupMemberAsync(TargetDevice device, string groupName, string accountName, bool add, CancellationToken ct = default);
         Task<IReadOnlyList<BatteryInfo>> GetBatteriesAsync(TargetDevice device, CancellationToken ct = default);
+        Task<IReadOnlyList<NetworkAdapterInfo>> GetNetworkAdaptersAsync(TargetDevice device, CancellationToken ct = default);
+        Task<ActionExecutionResult> FlushDnsAsync(TargetDevice device, CancellationToken ct = default);
     }
 
     public interface IEndpointActionService

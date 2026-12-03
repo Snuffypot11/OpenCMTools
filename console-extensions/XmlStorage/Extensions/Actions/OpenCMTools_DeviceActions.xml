@@ -25,7 +25,7 @@
         <ImageResourceName>GrpRemoteTools</ImageResourceName>
         </ImagesDescription>
       <ActionGroups>
-        <ActionDescription Class="AssemblyType" DisplayName="System Information" MnemonicDisplayName="System Information" Description="Inspect OS, hardware, disks, applications, updates, services, drivers, profiles, and local groups" SelectionMode="Both">
+        <ActionDescription Class="AssemblyType" DisplayName="System Information" MnemonicDisplayName="System Information" Description="Inspect OS, hardware, disks, network, applications, updates, services, drivers, profiles, and local groups" SelectionMode="Both">
           <ShowOn>
             <string>ContextMenu</string>
             <string>DefaultHomeTab</string>
@@ -72,6 +72,24 @@
               <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
               </ResourceAssembly>
             <ImageResourceName>ToolWindowsSecurity</ImageResourceName>
+            </ImagesDescription>
+          <ActionAssembly>
+            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
+            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
+            <Method>Execute</Method>
+            </ActionAssembly>
+          </ActionDescription>
+        <ActionDescription Class="AssemblyType" DisplayName="Remote Support Launcher" MnemonicDisplayName="Remote Support Launcher" Description="View interactive user sessions, send messages, disconnect or log off, and launch MECM Remote Control, RDP, or RDP Shadow" SelectionMode="Single">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <ImagesDescription>
+            <ResourceAssembly>
+              <Assembly>OpenCMTools.Icons.dll</Assembly>
+              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+              </ResourceAssembly>
+            <ImageResourceName>ToolRemoteSupport</ImageResourceName>
             </ImagesDescription>
           <ActionAssembly>
             <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
@@ -523,6 +541,42 @@
             <Method>Execute</Method>
             </ActionAssembly>
           </ActionDescription>
+        <ActionDescription Class="AssemblyType" DisplayName="Remote Log Viewer" MnemonicDisplayName="Remote Log Viewer" Description="Inspect, merge, filter, and live-tail remote ConfigMgr logs with severity highlighting and Microsoft Learn log descriptions" SelectionMode="Single">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <ImagesDescription>
+            <ResourceAssembly>
+              <Assembly>OpenCMTools.Icons.dll</Assembly>
+              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+              </ResourceAssembly>
+            <ImageResourceName>ToolRemoteLogViewer</ImageResourceName>
+            </ImagesDescription>
+          <ActionAssembly>
+            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
+            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
+            <Method>Execute</Method>
+            </ActionAssembly>
+          </ActionDescription>
+        <ActionDescription Class="AssemblyType" DisplayName="Launch CMTrace / OneTrace" MnemonicDisplayName="Launch CMTrace / OneTrace" Description="Open remote ConfigMgr logs directly in Microsoft CMTrace.exe or OneTrace.exe with troubleshooting presets" SelectionMode="Single">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <ImagesDescription>
+            <ResourceAssembly>
+              <Assembly>OpenCMTools.Icons.dll</Assembly>
+              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+              </ResourceAssembly>
+            <ImageResourceName>ToolCmTrace</ImageResourceName>
+            </ImagesDescription>
+          <ActionAssembly>
+            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
+            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
+            <Method>Execute</Method>
+            </ActionAssembly>
+          </ActionDescription>
         <ActionDescription Class="AssemblyType" DisplayName="Open Client Log File Folder" MnemonicDisplayName="Open Client Log File Folder" Description="Open \\host\C$\Windows\CCM\Logs" SelectionMode="Single">
           <ShowOn>
             <string>ContextMenu</string>
@@ -711,6 +765,24 @@
               <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
               </ResourceAssembly>
             <ImageResourceName>ToolPing</ImageResourceName>
+            </ImagesDescription>
+          <ActionAssembly>
+            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
+            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
+            <Method>Execute</Method>
+            </ActionAssembly>
+          </ActionDescription>
+        <ActionDescription Class="AssemblyType" DisplayName="Pending Reboot and Maintenance Windows" MnemonicDisplayName="Pending Reboot and Maintenance Windows" Description="Inspect CBS, Windows Update, ConfigMgr, file rename, and rename reboot flags alongside effective MECM maintenance windows" SelectionMode="Both">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <ImagesDescription>
+            <ResourceAssembly>
+              <Assembly>OpenCMTools.Icons.dll</Assembly>
+              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+              </ResourceAssembly>
+            <ImageResourceName>ToolPendingReboot</ImageResourceName>
             </ImagesDescription>
           <ActionAssembly>
             <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>

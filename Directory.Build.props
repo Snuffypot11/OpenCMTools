@@ -7,9 +7,9 @@
     <Company>OpenCMTools Contributors</Company>
     <Product>OpenCMTools — Open Source Endpoint &amp; Console Tools for MECM</Product>
     <Copyright>Copyright (c) 2026 OpenCMTools Contributors. Licensed under the MIT License.</Copyright>
-    <Version>0.3.1</Version>
-    <AssemblyVersion>0.3.1.0</AssemblyVersion>
-    <FileVersion>0.3.1.0</FileVersion>
+    <Version>0.3.2</Version>
+    <AssemblyVersion>0.3.2.0</AssemblyVersion>
+    <FileVersion>0.3.2.0</FileVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <!-- Fork-friendly update source: automatically populated from GitHub Actions GITHUB_REPOSITORY when built in CI; blank for local builds -->
     <OpenCMToolsUpdateRepository Condition="'$(OpenCMToolsUpdateRepository)' == ''">$(GITHUB_REPOSITORY)</OpenCMToolsUpdateRepository>

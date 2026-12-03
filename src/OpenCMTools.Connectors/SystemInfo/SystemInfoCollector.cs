@@ -444,6 +444,138 @@ namespace OpenCMTools.Connectors.SystemInfo
             }
         }
 
+        public async Task<IReadOnlyList<NetworkAdapterInfo>> GetNetworkAdaptersAsync(TargetDevice device, CancellationToken ct = default)
+        {
+            var host = device.ConnectAddress;
+            var cfgRows = await _wmi.QueryAsync(host, @"root\cimv2",
+                "SELECT Index, Description, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder, DHCPEnabled, DHCPServer, DHCPLeaseObtained, DHCPLeaseExpires, MACAddress, DNSDomain, ServiceName FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled = TRUE",
+                ct: ct).ConfigureAwait(false);
+
+            var nicByIndex = new Dictionary<int, Dictionary<string, object?>>();
+            try
+            {
+                var nicRows = await _wmi.QueryAsync(host, @"root\cimv2",
+                    "SELECT Index, Name, NetConnectionID, Speed, NetConnectionStatus, PNPDeviceID FROM Win32_NetworkAdapter",
+                    ct: ct).ConfigureAwait(false);
+                foreach (var n in nicRows)
+                {
+                    var idx = WmiClient.GetInt32(n, "Index", -1);
+                    if (idx >= 0) nicByIndex[idx] = n;
+                }
+            }
+            catch { }
+
+            var results = new List<NetworkAdapterInfo>();
+            foreach (var cfg in cfgRows)
+            {
+                var idx = WmiClient.GetInt32(cfg, "Index", -1);
+                nicByIndex.TryGetValue(idx, out var nic);
+
+                var desc = WmiClient.GetString(cfg, "Description");
+                var serviceName = WmiClient.GetString(cfg, "ServiceName");
+                var alias = nic != null ? WmiClient.GetString(nic, "NetConnectionID") : string.Empty;
+                var pnpId = nic != null ? WmiClient.GetString(nic, "PNPDeviceID") : string.Empty;
+                ulong? speedBps = null;
+                if (nic != null && nic.TryGetValue("Speed", out var speedObj) && speedObj != null)
+                {
+                    try { speedBps = Convert.ToUInt64(speedObj); } catch { }
+                }
+                int? statusCode = null;
+                if (nic != null && nic.TryGetValue("NetConnectionStatus", out var stObj) && stObj != null)
+                {
+                    try { statusCode = Convert.ToInt32(stObj); } catch { }
+                }
+
+                var ipList = ExtractStringArray(cfg, "IPAddress");
+                var (ipv4, ipv6) = OpenCMTools.Core.Analytics.NetworkDiagnosticsHelper.SplitIpAddresses(ipList);
+                var subnets = ExtractStringArray(cfg, "IPSubnet");
+                var ipv4Subnets = subnets.Where(s => s.Contains(".")).ToList();
+                var gateways = ExtractStringArray(cfg, "DefaultIPGateway");
+                var dnsServers = ExtractStringArray(cfg, "DNSServerSearchOrder");
+                var (isVpn, vpnHint) = OpenCMTools.Core.Analytics.NetworkDiagnosticsHelper.DetectVpn(desc, serviceName, pnpId, alias);
+
+                results.Add(new NetworkAdapterInfo
+                {
+                    DeviceName = device.DisplayName,
+                    AdapterName = desc,
+                    InterfaceAlias = alias,
+                    Status = OpenCMTools.Core.Analytics.NetworkDiagnosticsHelper.MapNetConnectionStatus(statusCode),
+                    IPv4Addresses = ipv4,
+                    IPv6Addresses = ipv6,
+                    SubnetMask = ipv4Subnets.Count > 0 ? string.Join(", ", ipv4Subnets) : string.Join(", ", subnets),
+                    DefaultGateway = string.Join(", ", gateways),
+                    DnsServers = string.Join(", ", dnsServers),
+                    DhcpEnabled = WmiClient.GetBool(cfg, "DHCPEnabled"),
+                    DhcpServer = WmiClient.GetString(cfg, "DHCPServer"),
+                    DhcpLeaseObtained = WmiClient.GetDmtfDateTime(cfg, "DHCPLeaseObtained"),
+                    DhcpLeaseExpires = WmiClient.GetDmtfDateTime(cfg, "DHCPLeaseExpires"),
+                    MacAddress = WmiClient.GetString(cfg, "MACAddress"),
+                    LinkSpeed = OpenCMTools.Core.Analytics.NetworkDiagnosticsHelper.FormatLinkSpeed(speedBps),
+                    IsVpn = isVpn,
+                    VpnHint = vpnHint,
+                    DnsDomain = WmiClient.GetString(cfg, "DNSDomain")
+                });
+            }
+
+            return results.OrderByDescending(r => !string.IsNullOrWhiteSpace(r.DefaultGateway))
+                          .ThenBy(r => r.InterfaceAlias, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(r => r.AdapterName, StringComparer.OrdinalIgnoreCase)
+                          .ToList();
+        }
+
+        public async Task<ActionExecutionResult> FlushDnsAsync(TargetDevice device, CancellationToken ct = default)
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                using var outParams = await _wmi.InvokeStaticMethodAsync(
+                    device.ConnectAddress,
+                    @"root\cimv2",
+                    "Win32_Process",
+                    "Create",
+                    new Dictionary<string, object?> { ["CommandLine"] = "ipconfig.exe /flushdns" },
+                    ct: ct).ConfigureAwait(false);
+
+                var rc = outParams?["ReturnValue"] != null ? Convert.ToInt32(outParams["ReturnValue"]) : -1;
+                if (rc == 0)
+                {
+                    return ActionExecutionResult.Success(device.DisplayName, "Flush DNS", "DNS resolver cache flushed (ipconfig /flushdns).", sw.Elapsed);
+                }
+                return ActionExecutionResult.Failure(device.DisplayName, "Flush DNS", $"Win32_Process.Create returned code {rc}.", null, sw.Elapsed);
+            }
+            catch (Exception ex)
+            {
+                return ActionExecutionResult.Failure(device.DisplayName, "Flush DNS", ex.Message, ex.ToString(), sw.Elapsed);
+            }
+        }
+
+        private static List<string> ExtractStringArray(Dictionary<string, object?> row, string key)
+        {
+            var list = new List<string>();
+            if (row == null || !row.TryGetValue(key, out var val) || val == null) return list;
+            if (val is string[] arr)
+            {
+                foreach (var s in arr)
+                {
+                    if (!string.IsNullOrWhiteSpace(s)) list.Add(s.Trim());
+                }
+            }
+            else if (val is IEnumerable<object> objs)
+            {
+                foreach (var o in objs)
+                {
+                    var s = o?.ToString();
+                    if (!string.IsNullOrWhiteSpace(s)) list.Add(s!.Trim());
+                }
+            }
+            else
+            {
+                var s = val.ToString();
+                if (!string.IsNullOrWhiteSpace(s)) list.Add(s!.Trim());
+            }
+            return list;
+        }
+
         private static string FormatInstallDate(string? raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return "n/a";

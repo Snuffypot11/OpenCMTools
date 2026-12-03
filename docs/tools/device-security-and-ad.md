@@ -7,6 +7,7 @@
 | Tool | Description |
 |---|---|
 | **Ping System(s)** | Continuous or on-demand ICMP reachability monitor across 1..N devices showing online/offline state, resolved IP, round-trip latency (ms), and CSV export. |
+| **Pending Reboot and Maintenance Windows** | Multi-device and collection inspector checking all 6 live reboot flags (`CCM_ClientUtilities.DetermineIfRebootPending`, `CBS\RebootPending`, `WindowsUpdate\Auto Update\RebootRequired`, `PendingFileRenameOperations`, `ActiveComputerName` vs `ComputerName` mismatch, and ConfigMgr `InGracePeriod`) alongside uptime and effective MECM Maintenance Windows from the SMS Provider. Includes **Schedule Restart**, **Cancel Pending Restart**, **Show Collections & Maintenance Windows**, and CSV export. |
 | **Wake On LAN** | Looks up each target device's MAC address from the ConfigMgr SMS Provider (`SMS_G_System_NETWORK_ADAPTER_CONFIGURATION`) and broadcasts standard magic packets on **UDP ports 9 and 7** (`255.255.255.255`). |
 | **Group Policy Update** | Launches `gpupdate.exe /force` asynchronously via `Win32_Process.Create` across targeted devices and reports the remote process ID. |
 | **Send Notification** | Sends a Windows message dialog (`msg.exe * /SERVER:<host> /TIME:<seconds>`) to logged-on users on targeted devices with a custom message body and display timeout (default `300`s, minimum `10`s). |

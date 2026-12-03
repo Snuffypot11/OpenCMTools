@@ -84,6 +84,15 @@ namespace OpenCMTools.Core.Settings
         [DataMember(Order = 18)]
         public int OfflineCheckTimeoutMs { get; set; } = 1500;
 
+        [DataMember(Order = 19)]
+        public string? CmTracePath { get; set; }
+
+        [DataMember(Order = 20)]
+        public string? OneTracePath { get; set; }
+
+        [DataMember(Order = 21)]
+        public string? CmRcViewerPath { get; set; }
+
         [OnDeserializing]
         private void OnDeserializing(StreamingContext context)
         {
@@ -119,6 +128,9 @@ namespace OpenCMTools.Core.Settings
             if (OfflineCheckTimeoutMs > 10000) OfflineCheckTimeoutMs = 10000;
             PsExecPath = string.IsNullOrWhiteSpace(PsExecPath) ? null : PsExecPath!.Trim();
             PsExecAdditionalArgs ??= string.Empty;
+            CmTracePath = string.IsNullOrWhiteSpace(CmTracePath) ? null : CmTracePath!.Trim().Trim('"');
+            OneTracePath = string.IsNullOrWhiteSpace(OneTracePath) ? null : OneTracePath!.Trim().Trim('"');
+            CmRcViewerPath = string.IsNullOrWhiteSpace(CmRcViewerPath) ? null : CmRcViewerPath!.Trim().Trim('"');
             DefaultSmsProviderServer = string.IsNullOrWhiteSpace(DefaultSmsProviderServer) ? null : DefaultSmsProviderServer!.Trim();
             DefaultSiteCode = string.IsNullOrWhiteSpace(DefaultSiteCode) ? null : DefaultSiteCode!.Trim().ToUpperInvariant();
             UpdateRepository = string.IsNullOrWhiteSpace(UpdateRepository) ? null : UpdateRepository!.Trim();
