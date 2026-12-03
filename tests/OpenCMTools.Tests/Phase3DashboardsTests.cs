@@ -309,5 +309,52 @@ namespace OpenCMTools.Tests
             Assert.Contains("ToolActionKeys.DashboardOsServicingReadiness", dispatcherCs);
             Assert.Contains("ToolActionKeys.DashboardClientHealth", dispatcherCs);
         }
+
+        [Fact]
+        public void Phase3A_LabBugFixRegressions_Win11_26H2_SqlAutoGrowth_WmiSchemas_PieChart_AddToCollection()
+        {
+            var refDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+            // 1. Win11 26H2 (build 26300) is recognized + future Win11 build (e.g. 27000) uses Forward Build Detection (Supported, not Unknown)
+            var win11_26h2 = LifecycleCatalogService.ResolveWindowsLifecycle("Microsoft Windows 11 Enterprise", "10.0.26300", refDate);
+            Assert.Equal("Win11 26H2", win11_26h2.DisplayVersion);
+            Assert.Equal(OsServicingStatus.Supported, win11_26h2.Status);
+
+            var futureWin11 = LifecycleCatalogService.ResolveWindowsLifecycle("Microsoft Windows 11 Enterprise", "10.0.27000", refDate);
+            Assert.Equal(OsServicingStatus.Supported, futureWin11.Status);
+            Assert.Equal("Forward Build Detection", futureWin11.Source);
+
+            // 2. SQL Server Auto-Growth (-2%) & ObjectType labels in SiteHealthAnalyzer
+            Assert.Equal("SQL Database (CM_LAB)", SiteHealthAnalyzer.MapStorageObjectType(1, "CM_LAB"));
+            Assert.Equal("SQL Transaction Log (CM_LAB_log)", SiteHealthAnalyzer.MapStorageObjectType(2, "CM_LAB_log"));
+            Assert.Equal("Disk Drive (C:\\)", SiteHealthAnalyzer.MapStorageObjectType(0, "[\"Display=\\\\LAB-CM01\\\"]MSWNET:[\"SMS_SITE=LAB\"]\\\\LAB-CM01\\C:\\"));
+
+            var sqlRow = new SiteSystemHealthRow { SiteSystem = "LAB-CM01", Role = "SMS SQL Server", PercentFree = -2, FreeSpaceGb = 2.7, TotalSpaceGb = 5.0 };
+            Assert.Equal("54% (Auto-Grow)", sqlRow.PercentFreeDisplay);
+            var siteSnap = SiteHealthAnalyzer.Analyze(Array.Empty<SiteComponentStatusRow>(), new[] { sqlRow }, Array.Empty<SupSyncStatusRow>());
+            Assert.Equal("Auto-Growth (OK)", siteSnap.SiteSystems[0].DiskHealth);
+            Assert.Single(siteSnap.DiskHealthSlices);
+            Assert.Equal("Auto-Growth (OK)", siteSnap.DiskHealthSlices[0].Key);
+
+            // 3. Structural regression checks for WMI queries, Pie Chart StrokeLineJoin, and AddToCollectionWindow
+            var root = FindRepoRoot();
+            var smsPhase3 = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.Connectors", "SmsProvider", "SmsProviderClient.Phase3Dashboards.cs"));
+            Assert.Contains("WHERE FeatureType = 6", smsPhase3);
+            Assert.DoesNotContain("WHERE FeatureType = 3", smsPhase3);
+            Assert.Contains("SELECT * FROM SMS_AppDeploymentAssetDetails", smsPhase3);
+            Assert.Contains("SELECT * FROM SMS_SUPSyncStatus", smsPhase3);
+            Assert.Contains("WSUSServerName", smsPhase3);
+
+            var pieCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Controls", "InteractivePieChart.xaml.cs"));
+            Assert.Contains("StrokeLineJoin = PenLineJoin.Round", pieCs);
+
+            var addColCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "AddToCollectionWindow.xaml.cs"));
+            Assert.DoesNotContain("DialogResult =", addColCs);
+            Assert.Contains("Cancel_Click", addColCs);
+            Assert.Contains("CreateDeviceCollectionAsync", addColCs);
+
+            var depDashXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards", "DeploymentStatusDashboardView.xaml"));
+            Assert.DoesNotContain("Content=\"Inspect Assets\"", depDashXaml);
+        }
     }
 }

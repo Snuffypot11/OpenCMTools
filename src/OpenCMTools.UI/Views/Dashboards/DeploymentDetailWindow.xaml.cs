@@ -142,5 +142,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new CsvColumn<DeploymentAssetDetailRow>("Status Details", r => r.StatusDescription)
             });
         }
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

@@ -192,7 +192,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     new CsvColumn<SiteSystemHealthRow>("Storage Object", r => r.StorageObject),
                     new CsvColumn<SiteSystemHealthRow>("Status", r => r.Status),
                     new CsvColumn<SiteSystemHealthRow>("Disk Health", r => r.DiskHealth),
-                    new CsvColumn<SiteSystemHealthRow>("Percent Free", r => r.PercentFree),
+                    new CsvColumn<SiteSystemHealthRow>("Percent Free", r => r.PercentFreeDisplay),
                     new CsvColumn<SiteSystemHealthRow>("Free (GB)", r => r.FreeSpaceGb),
                     new CsvColumn<SiteSystemHealthRow>("Total (GB)", r => r.TotalSpaceGb)
                 });
@@ -205,9 +205,10 @@ namespace OpenCMTools.UI.Views.Dashboards
                 CsvExporter.WriteToFile(dlg.FileName, rows, new[]
                 {
                     new CsvColumn<SupSyncStatusRow>("Site", r => r.SiteCode),
-                    new CsvColumn<SupSyncStatusRow>("SUP Server", r => r.SyncServer),
+                    new CsvColumn<SupSyncStatusRow>("WSUS / SUP Server", r => r.SyncServer),
                     new CsvColumn<SupSyncStatusRow>("Sync State", r => r.SyncState),
                     new CsvColumn<SupSyncStatusRow>("Last Sync Time", r => r.LastSyncTime),
+                    new CsvColumn<SupSyncStatusRow>("Last Successful Sync", r => r.LastSuccessfulSyncTime),
                     new CsvColumn<SupSyncStatusRow>("Error Code", r => r.LastSyncErrorCode),
                     new CsvColumn<SupSyncStatusRow>("Summary", r => r.StatusSummary)
                 });

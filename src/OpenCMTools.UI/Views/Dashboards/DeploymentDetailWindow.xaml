@@ -65,7 +65,7 @@
     </DataGrid>
 
     <DockPanel Grid.Row="3">
-      <Button Content="Close" DockPanel.Dock="Right" Width="85" Style="{DynamicResource StandardButton}" IsCancel="True" />
+      <Button Content="Close" DockPanel.Dock="Right" Width="85" Style="{DynamicResource StandardButton}" Click="Close_Click" IsCancel="True" />
       <TextBlock x:Name="ActionStatusText" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,12,0" />
     </DockPanel>
   </Grid>

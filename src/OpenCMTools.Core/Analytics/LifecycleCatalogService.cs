@@ -113,6 +113,8 @@ namespace OpenCMTools.Core.Analytics
             new WindowsBuildLifecycleEntry { BuildNumber = "26100", DisplayVersion = "Win11 24H2", EndOfServicingDate = "2027-10-12" },
             new WindowsBuildLifecycleEntry { BuildNumber = "26200", DisplayVersion = "Win11 25H2", EditionHint = "Pro", EndOfServicingDate = "2027-10-12" },
             new WindowsBuildLifecycleEntry { BuildNumber = "26200", DisplayVersion = "Win11 25H2", EndOfServicingDate = "2028-10-10" },
+            new WindowsBuildLifecycleEntry { BuildNumber = "26300", DisplayVersion = "Win11 26H2", EditionHint = "Pro", EndOfServicingDate = "2028-10-10" },
+            new WindowsBuildLifecycleEntry { BuildNumber = "26300", DisplayVersion = "Win11 26H2", EndOfServicingDate = "2029-10-09" },
 
             // Windows Server (Extended Support dates)
             new WindowsBuildLifecycleEntry { BuildNumber = "14393", DisplayVersion = "Server 2016", EditionHint = "Server", EndOfServicingDate = "2027-01-12" },
@@ -120,6 +122,9 @@ namespace OpenCMTools.Core.Analytics
             new WindowsBuildLifecycleEntry { BuildNumber = "20348", DisplayVersion = "Server 2022", EditionHint = "Server", EndOfServicingDate = "2031-10-14" },
             new WindowsBuildLifecycleEntry { BuildNumber = "26100", DisplayVersion = "Server 2025", EditionHint = "Server", EndOfServicingDate = "2034-10-10" }
         };
+
+        private const int HighestKnownWin11ClientBuild = 26300;
+        private const int HighestKnownServerBuild = 26100;
 
         // Official Microsoft 365 Apps CDNBaseUrl channel GUIDs
         private static readonly Dictionary<string, string> BuiltInOfficeChannels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -258,6 +263,23 @@ namespace OpenCMTools.Core.Analytics
                     result.Status = OsServicingStatus.ApproachingEos;
                 else
                     result.Status = OsServicingStatus.Supported;
+            }
+            else if (int.TryParse(build, out var parsedBuild))
+            {
+                // Offline Forward Build Detection: a Windows build strictly newer than our highest known
+                // supported release is mathematically an active/newer release (e.g., next H2 or Insider),
+                // so classify it as Supported rather than Unknown without requiring any online lookup.
+                bool isServer = caption.IndexOf("Server", StringComparison.OrdinalIgnoreCase) >= 0;
+                if ((!isServer && parsedBuild > HighestKnownWin11ClientBuild) ||
+                    (isServer && parsedBuild > HighestKnownServerBuild))
+                {
+                    result.Status = OsServicingStatus.Supported;
+                    result.Source = "Forward Build Detection";
+                }
+                else
+                {
+                    result.Status = OsServicingStatus.Unknown;
+                }
             }
             else
             {

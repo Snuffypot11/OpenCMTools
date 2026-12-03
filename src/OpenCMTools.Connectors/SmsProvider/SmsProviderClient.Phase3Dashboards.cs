@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Management;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenCMTools.Connectors.Wmi;
@@ -167,7 +168,6 @@ namespace OpenCMTools.Connectors.SmsProvider
 
             if (featureType == DeploymentFeatureType.Application)
             {
-                // Resolve AssignmentID from SMS_DeploymentSummary when deploymentId is AssignmentUniqueID/DeploymentID
                 string assignmentFilter = int.TryParse(deploymentId, out _)
                     ? $"AssignmentID = {safeId}"
                     : string.Empty;
@@ -188,26 +188,65 @@ namespace OpenCMTools.Connectors.SmsProvider
 
                 if (!string.IsNullOrEmpty(assignmentFilter))
                 {
+                    // Optional error detail lookup (SMS_AppDeploymentErrorAssetDetails carries the actual ErrorCode)
+                    var errMap = new Dictionary<string, (long? ErrorCode, string DtName)>(StringComparer.OrdinalIgnoreCase);
+                    try
+                    {
+                        var errRows = await _wmi.QueryAsync(
+                            server,
+                            ns,
+                            $"SELECT * FROM SMS_AppDeploymentErrorAssetDetails WHERE {assignmentFilter}",
+                            ct: ct).ConfigureAwait(false);
+                        foreach (var er in errRows)
+                        {
+                            var key = FirstNonEmpty(er, "MachineID", "ResourceID", "MachineName", "DeviceName");
+                            if (!string.IsNullOrEmpty(key))
+                            {
+                                errMap[key] = (GetNullableInt64(er, "ErrorCode") ?? GetNullableInt64(er, "EnforcementErrorCode"), WmiClient.GetString(er, "DTName"));
+                            }
+                        }
+                    }
+                    catch { }
+
+                    // Use SELECT * so column differences across MECM versions never trigger WMI Generic failure
                     var rows = await _wmi.QueryAsync(
                         server,
                         ns,
-                        $"SELECT ResourceID, DeviceName, StatusType, StatusDescription, EnforcementErrorCode, LastComplianceMessageTime FROM SMS_AppDeploymentAssetDetails WHERE {assignmentFilter}",
+                        $"SELECT * FROM SMS_AppDeploymentAssetDetails WHERE {assignmentFilter}",
                         ct: ct).ConfigureAwait(false);
 
                     foreach (var r in rows)
                     {
-                        var st = WmiClient.GetInt32(r, "StatusType");
-                        var err = GetNullableInt64(r, "EnforcementErrorCode");
+                        var rid = FirstNonEmpty(r, "MachineID", "ResourceID");
+                        var devName = FirstNonEmpty(r, "MachineName", "DeviceName");
+                        var st = GetNullableInt32(r, "StatusType") ?? GetNullableInt32(r, "AppStatusType") ?? 4;
+                        var enfState = GetNullableInt32(r, "EnforcementState");
+                        var dtName = WmiClient.GetString(r, "DTName");
+
+                        long? err = GetNullableInt64(r, "ErrorCode") ?? GetNullableInt64(r, "EnforcementErrorCode");
+                        if (!err.HasValue)
+                        {
+                            if (!string.IsNullOrEmpty(rid) && errMap.TryGetValue(rid, out var e1)) err = e1.ErrorCode;
+                            else if (!string.IsNullOrEmpty(devName) && errMap.TryGetValue(devName, out var e2)) err = e2.ErrorCode;
+                        }
+
+                        var enfText = MapAppEnforcementState(enfState);
+                        var statusDesc = string.IsNullOrWhiteSpace(dtName)
+                            ? enfText
+                            : (string.IsNullOrWhiteSpace(enfText) ? dtName : $"{enfText} ({dtName})");
+
                         results.Add(new DeploymentAssetDetailRow
                         {
-                            ResourceId = WmiClient.GetString(r, "ResourceID"),
-                            DeviceName = WmiClient.GetString(r, "DeviceName"),
+                            ResourceId = rid,
+                            DeviceName = devName,
                             StatusCategory = MapAppStatusType(st),
-                            StatusDescription = WmiClient.GetString(r, "StatusDescription"),
+                            StatusDescription = statusDesc,
                             ErrorCode = err,
                             ErrorCodeHex = LifecycleCatalogService.FormatHexErrorCode(err),
                             ErrorDescription = LifecycleCatalogService.DescribeCommonErrorCode(err),
-                            LastMessageTime = WmiClient.GetDmtfDateTime(r, "LastComplianceMessageTime")
+                            LastMessageTime = WmiClient.GetDmtfDateTime(r, "StartTime")
+                                ?? WmiClient.GetDmtfDateTime(r, "StatusTime")
+                                ?? WmiClient.GetDmtfDateTime(r, "LastComplianceMessageTime")
                         });
                     }
                 }
@@ -217,10 +256,9 @@ namespace OpenCMTools.Connectors.SmsProvider
                 var rows = await _wmi.QueryAsync(
                     server,
                     ns,
-                    $"SELECT ResourceID, DeviceName, StatusType, StatusDescription, StatusTime, LastStatusMessageID FROM SMS_ClassicDeploymentAssetDetails WHERE DeploymentID = '{safeId}'",
+                    $"SELECT * FROM SMS_ClassicDeploymentAssetDetails WHERE DeploymentID = '{safeId}'",
                     ct: ct).ConfigureAwait(false);
 
-                // For Task Sequences, enrich with last failing/executed step name if available
                 var tsStepMap = new Dictionary<string, (string StepName, long? ExitCode)>(StringComparer.OrdinalIgnoreCase);
                 if (featureType == DeploymentFeatureType.TaskSequence)
                 {
@@ -229,9 +267,9 @@ namespace OpenCMTools.Connectors.SmsProvider
                         var tsRows = await _wmi.QueryAsync(
                             server,
                             ns,
-                            $"SELECT ResourceID, ActionName, ExitCode, ExecutionTime FROM SMS_TaskSequenceExecutionStatus WHERE AdvertisementID = '{safeId}'",
+                            $"SELECT * FROM SMS_TaskSequenceExecutionStatus WHERE AdvertisementID = '{safeId}'",
                             ct: ct).ConfigureAwait(false);
-                        foreach (var group in tsRows.GroupBy(x => WmiClient.GetString(x, "ResourceID"), StringComparer.OrdinalIgnoreCase))
+                        foreach (var group in tsRows.GroupBy(x => FirstNonEmpty(x, "ResourceID", "MachineID"), StringComparer.OrdinalIgnoreCase))
                         {
                             var latest = group.OrderByDescending(x => WmiClient.GetDmtfDateTime(x, "ExecutionTime") ?? DateTime.MinValue).FirstOrDefault();
                             if (latest != null && !string.IsNullOrEmpty(group.Key))
@@ -245,14 +283,15 @@ namespace OpenCMTools.Connectors.SmsProvider
 
                 foreach (var r in rows)
                 {
-                    var rid = WmiClient.GetString(r, "ResourceID");
-                    var st = WmiClient.GetInt32(r, "StatusType");
+                    var rid = FirstNonEmpty(r, "DeviceID", "ResourceID", "MachineID");
+                    var devName = FirstNonEmpty(r, "DeviceName", "MachineName");
+                    var st = GetNullableInt32(r, "StatusType") ?? 4;
                     tsStepMap.TryGetValue(rid, out var tsInfo);
                     var err = tsInfo.ExitCode;
                     results.Add(new DeploymentAssetDetailRow
                     {
                         ResourceId = rid,
-                        DeviceName = WmiClient.GetString(r, "DeviceName"),
+                        DeviceName = devName,
                         StatusCategory = MapAppStatusType(st),
                         StatusDescription = WmiClient.GetString(r, "StatusDescription"),
                         ErrorCode = err,
@@ -284,61 +323,23 @@ namespace OpenCMTools.Connectors.SmsProvider
             var errors = new List<DeviceErrorEntry>();
 
             var baselineMap = new Dictionary<string, ComplianceBaselineSummary>(StringComparer.OrdinalIgnoreCase);
+
+            // 1. Primary source: SMS_BaselineAssignment (strictly Configuration Baseline deployments)
             try
             {
-                // FeatureType = 3 in SMS_DeploymentSummary corresponds to Configuration Baselines
-                var sumRows = await _wmi.QueryAsync(
-                    server,
-                    ns,
-                    "SELECT AssignmentID, SoftwareName, CollectionID, CollectionName, NumberSuccess, NumberErrors, NumberOther, NumberUnknown, SummarizationTime FROM SMS_DeploymentSummary WHERE FeatureType = 3",
-                    ct: ct).ConfigureAwait(false);
-
-                foreach (var r in sumRows)
+                var assignRows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_BaselineAssignment", ct: ct).ConfigureAwait(false);
+                foreach (var r in assignRows)
                 {
                     var aid = WmiClient.GetString(r, "AssignmentID");
                     if (string.IsNullOrEmpty(aid)) continue;
                     baselineMap[aid] = new ComplianceBaselineSummary
                     {
                         AssignmentId = aid,
-                        BaselineName = WmiClient.GetString(r, "SoftwareName"),
-                        CollectionId = WmiClient.GetString(r, "CollectionID"),
+                        BaselineName = FirstNonEmpty(r, "AssignmentName", "BaselineName"),
+                        CollectionId = FirstNonEmpty(r, "TargetCollectionID", "CollectionID"),
                         CollectionName = WmiClient.GetString(r, "CollectionName"),
-                        CompliantCount = WmiClient.GetInt32(r, "NumberSuccess"),
-                        NonCompliantCount = WmiClient.GetInt32(r, "NumberOther"),
-                        ErrorCount = WmiClient.GetInt32(r, "NumberErrors"),
-                        UnknownCount = WmiClient.GetInt32(r, "NumberUnknown"),
-                        LastEvaluationTime = WmiClient.GetDmtfDateTime(r, "SummarizationTime")
+                        LastEvaluationTime = WmiClient.GetDmtfDateTime(r, "LastModificationTime")
                     };
-                }
-            }
-            catch (Exception ex)
-            {
-                errors.Add(new DeviceErrorEntry { Source = "SMS_DeploymentSummary (Baselines)", Message = ex.Message });
-            }
-
-            try
-            {
-                var assignRows = await _wmi.QueryAsync(
-                    server,
-                    ns,
-                    "SELECT AssignmentID, AssignmentName, CollectionID, CollectionName, LastModificationTime FROM SMS_BaselineAssignment",
-                    ct: ct).ConfigureAwait(false);
-
-                foreach (var r in assignRows)
-                {
-                    var aid = WmiClient.GetString(r, "AssignmentID");
-                    if (string.IsNullOrEmpty(aid)) continue;
-                    if (!baselineMap.ContainsKey(aid))
-                    {
-                        baselineMap[aid] = new ComplianceBaselineSummary
-                        {
-                            AssignmentId = aid,
-                            BaselineName = WmiClient.GetString(r, "AssignmentName"),
-                            CollectionId = WmiClient.GetString(r, "CollectionID"),
-                            CollectionName = WmiClient.GetString(r, "CollectionName"),
-                            LastEvaluationTime = WmiClient.GetDmtfDateTime(r, "LastModificationTime")
-                        };
-                    }
                 }
             }
             catch (Exception ex)
@@ -346,58 +347,133 @@ namespace OpenCMTools.Connectors.SmsProvider
                 errors.Add(new DeviceErrorEntry { Source = "SMS_BaselineAssignment", Message = ex.Message });
             }
 
+            // 2. Enrich summary counts from SMS_DeploymentSummary WHERE FeatureType = 6 (6 = Configuration Baseline)
+            try
+            {
+                var sumRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT * FROM SMS_DeploymentSummary WHERE FeatureType = 6",
+                    ct: ct).ConfigureAwait(false);
+
+                foreach (var r in sumRows)
+                {
+                    var aid = WmiClient.GetString(r, "AssignmentID");
+                    if (string.IsNullOrEmpty(aid)) continue;
+                    if (!baselineMap.TryGetValue(aid, out var bl))
+                    {
+                        bl = new ComplianceBaselineSummary
+                        {
+                            AssignmentId = aid,
+                            BaselineName = FirstNonEmpty(r, "SoftwareName", "ApplicationName"),
+                            CollectionId = WmiClient.GetString(r, "CollectionID"),
+                            CollectionName = WmiClient.GetString(r, "CollectionName")
+                        };
+                        baselineMap[aid] = bl;
+                    }
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(bl.BaselineName)) bl.BaselineName = FirstNonEmpty(r, "SoftwareName", "ApplicationName");
+                        if (string.IsNullOrWhiteSpace(bl.CollectionName)) bl.CollectionName = WmiClient.GetString(r, "CollectionName");
+                        if (string.IsNullOrWhiteSpace(bl.CollectionId)) bl.CollectionId = WmiClient.GetString(r, "CollectionID");
+                    }
+
+                    bl.CompliantCount = WmiClient.GetInt32(r, "NumberSuccess");
+                    bl.NonCompliantCount = WmiClient.GetInt32(r, "NumberOther");
+                    bl.ErrorCount = WmiClient.GetInt32(r, "NumberErrors");
+                    bl.UnknownCount = WmiClient.GetInt32(r, "NumberUnknown");
+                    bl.LastEvaluationTime = WmiClient.GetDmtfDateTime(r, "SummarizationTime") ?? bl.LastEvaluationTime;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new DeviceErrorEntry { Source = "SMS_DeploymentSummary (FeatureType=6 Baseline)", Message = ex.Message });
+            }
+
             var deviceRows = new List<ComplianceBaselineDeviceRow>();
 
-            async Task QueryDcmDetailsAsync(string className, string stateLabel)
+            async Task QueryDcmDetailsAsync(string primaryClass, string? fallbackClass, string stateLabel)
             {
+                IReadOnlyList<Dictionary<string, object?>>? rows = null;
                 try
                 {
-                    var rows = await _wmi.QueryAsync(server, ns, $"SELECT * FROM {className}", ct: ct).ConfigureAwait(false);
-                    foreach (var r in rows)
-                    {
-                        var rid = WmiClient.GetString(r, "ResourceID");
-                        if (ids.Count > 0 && !resourceFilter.Contains(rid)) continue;
-
-                        var aid = WmiClient.GetString(r, "AssignmentID");
-                        baselineMap.TryGetValue(aid, out var bl);
-                        var blName = !string.IsNullOrWhiteSpace(bl?.BaselineName)
-                            ? bl!.BaselineName
-                            : WmiClient.GetString(r, "BLName");
-                        if (string.IsNullOrWhiteSpace(blName)) blName = WmiClient.GetString(r, "AssignmentName");
-
-                        var errCode = GetNullableInt64(r, "ErrorCode");
-                        var ruleName = WmiClient.GetString(r, "CIName");
-                        if (string.IsNullOrWhiteSpace(ruleName)) ruleName = WmiClient.GetString(r, "RuleName");
-
-                        deviceRows.Add(new ComplianceBaselineDeviceRow
-                        {
-                            ResourceId = rid,
-                            DeviceName = !string.IsNullOrWhiteSpace(WmiClient.GetString(r, "DeviceName"))
-                                ? WmiClient.GetString(r, "DeviceName")
-                                : WmiClient.GetString(r, "NetbiosName"),
-                            AssignmentId = aid,
-                            BaselineName = blName,
-                            CollectionId = bl?.CollectionId ?? WmiClient.GetString(r, "CollectionID"),
-                            CollectionName = bl?.CollectionName ?? string.Empty,
-                            ComplianceState = stateLabel,
-                            NonCompliantRules = ruleName,
-                            ErrorCode = errCode,
-                            ErrorCodeHex = LifecycleCatalogService.FormatHexErrorCode(errCode),
-                            ErrorDescription = LifecycleCatalogService.DescribeCommonErrorCode(errCode),
-                            LastComplianceTime = WmiClient.GetDmtfDateTime(r, "LastComplianceMessageTime")
-                                ?? WmiClient.GetDmtfDateTime(r, "ComplianceDate")
-                        });
-                    }
+                    rows = await _wmi.QueryAsync(server, ns, $"SELECT * FROM {primaryClass}", ct: ct).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
-                    errors.Add(new DeviceErrorEntry { Source = className, Message = ex.Message });
+                    if (!string.IsNullOrEmpty(fallbackClass))
+                    {
+                        try
+                        {
+                            rows = await _wmi.QueryAsync(server, ns, $"SELECT * FROM {fallbackClass}", ct: ct).ConfigureAwait(false);
+                        }
+                        catch (Exception ex2)
+                        {
+                            errors.Add(new DeviceErrorEntry { Source = primaryClass, Message = ex2.Message });
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        errors.Add(new DeviceErrorEntry { Source = primaryClass, Message = ex.Message });
+                        return;
+                    }
+                }
+
+                if (rows == null) return;
+                foreach (var r in rows)
+                {
+                    var rid = FirstNonEmpty(r, "AssetID", "ResourceID", "ItemKey");
+                    if (ids.Count > 0 && !resourceFilter.Contains(rid)) continue;
+
+                    var aid = WmiClient.GetString(r, "AssignmentID");
+                    // Only include rows tied to a Configuration Baseline (avoid unrelated DCM objects)
+                    if (baselineMap.Count > 0 && !string.IsNullOrEmpty(aid) && !baselineMap.ContainsKey(aid))
+                    {
+                        continue;
+                    }
+
+                    baselineMap.TryGetValue(aid, out var bl);
+                    var blName = !string.IsNullOrWhiteSpace(bl?.BaselineName)
+                        ? bl!.BaselineName
+                        : FirstNonEmpty(r, "BLName", "AssignmentName");
+
+                    var errCode = GetNullableInt64(r, "ErrorCode");
+                    var ciName = WmiClient.GetString(r, "CIName");
+                    var ruleName = FirstNonEmpty(r, "RuleName", "RuleDescription", "ObjectName");
+                    var nonCompSummary = string.IsNullOrWhiteSpace(ciName)
+                        ? ruleName
+                        : (string.IsNullOrWhiteSpace(ruleName) ? ciName : $"{ciName}: {ruleName}");
+
+                    var errDesc = WmiClient.GetString(r, "ErrorDescription");
+                    if (string.IsNullOrWhiteSpace(errDesc))
+                    {
+                        errDesc = LifecycleCatalogService.DescribeCommonErrorCode(errCode);
+                    }
+
+                    deviceRows.Add(new ComplianceBaselineDeviceRow
+                    {
+                        ResourceId = rid,
+                        DeviceName = FirstNonEmpty(r, "AssetName", "DeviceName", "NetbiosName"),
+                        AssignmentId = aid,
+                        BaselineName = blName,
+                        CollectionId = bl?.CollectionId ?? FirstNonEmpty(r, "TargetCollectionID", "CollectionID"),
+                        CollectionName = bl?.CollectionName ?? string.Empty,
+                        ComplianceState = stateLabel,
+                        NonCompliantRules = stateLabel == "Compliant" ? string.Empty : nonCompSummary,
+                        ErrorCode = errCode,
+                        ErrorCodeHex = LifecycleCatalogService.FormatHexErrorCode(errCode),
+                        ErrorDescription = errDesc,
+                        LastComplianceTime = WmiClient.GetDmtfDateTime(r, "LastComplianceMessageTime")
+                            ?? WmiClient.GetDmtfDateTime(r, "ComplianceDate")
+                            ?? bl?.LastEvaluationTime
+                    });
                 }
             }
 
-            await QueryDcmDetailsAsync("SMS_DCMDeploymentCompliantAssetDetails", "Compliant").ConfigureAwait(false);
-            await QueryDcmDetailsAsync("SMS_DCMDeploymentNonCompliantAssetDetails", "Non-Compliant").ConfigureAwait(false);
-            await QueryDcmDetailsAsync("SMS_DCMDeploymentErrorAssetDetails", "Error").ConfigureAwait(false);
+            await QueryDcmDetailsAsync("SMS_DCMDeploymentCompliantAssetDetails", "SMS_DCMDeploymentCompliantDetailsPerAsset", "Compliant").ConfigureAwait(false);
+            await QueryDcmDetailsAsync("SMS_DCMDeploymentNonCompliantAssetDetails", "SMS_DCMDeploymentNonCompliantDetailsPerAsset", "Non-Compliant").ConfigureAwait(false);
+            await QueryDcmDetailsAsync("SMS_DCMDeploymentErrorAssetDetails", "SMS_DCMDeploymentErrorDetailsPerAsset", "Error").ConfigureAwait(false);
 
             var filteredBaselines = ids.Count > 0
                 ? baselineMap.Values.Where(b => ids.Contains(b.CollectionId, StringComparer.OrdinalIgnoreCase) ||
@@ -773,19 +849,21 @@ namespace OpenCMTools.Connectors.SmsProvider
                 var sysRows = await _wmi.QueryAsync(
                     server,
                     ns,
-                    "SELECT SiteCode, SiteSystem, Role, ObjectType, Status, PercentFree, BytesFree, BytesTotal FROM SMS_SiteSystemSummarizer",
+                    "SELECT * FROM SMS_SiteSystemSummarizer",
                     ct: ct).ConfigureAwait(false);
 
                 foreach (var r in sysRows)
                 {
                     var freeKb = WmiClient.GetInt64(r, "BytesFree");
                     var totalKb = WmiClient.GetInt64(r, "BytesTotal");
+                    var objType = WmiClient.GetInt32(r, "ObjectType");
+                    var siteObj = WmiClient.GetString(r, "SiteObject");
                     siteSystems.Add(new SiteSystemHealthRow
                     {
                         SiteCode = WmiClient.GetString(r, "SiteCode"),
                         SiteSystem = ContentDistributionAnalyzer.ExtractServerNameFromNalPath(WmiClient.GetString(r, "SiteSystem")),
                         Role = WmiClient.GetString(r, "Role"),
-                        StorageObject = WmiClient.GetString(r, "ObjectType"),
+                        StorageObject = SiteHealthAnalyzer.MapStorageObjectType(objType, siteObj),
                         Status = SiteHealthAnalyzer.MapSummarizerStatus(WmiClient.GetInt32(r, "Status")),
                         PercentFree = WmiClient.GetInt32(r, "PercentFree"),
                         // BytesFree/BytesTotal in SMS_SiteSystemSummarizer are reported in KB
@@ -798,24 +876,32 @@ namespace OpenCMTools.Connectors.SmsProvider
 
             try
             {
+                // Use SELECT * (SMS_SUPSyncStatus uses WSUSServerName, not SyncServer)
                 var supRows = await _wmi.QueryAsync(
                     server,
                     ns,
-                    "SELECT SiteCode, SyncServer, LastSyncState, LastSyncStateTime, LastSyncErrorCode FROM SMS_SUPSyncStatus",
+                    "SELECT * FROM SMS_SUPSyncStatus",
                     ct: ct).ConfigureAwait(false);
 
                 foreach (var r in supRows)
                 {
                     var stateCode = WmiClient.GetInt32(r, "LastSyncState");
                     var errCode = WmiClient.GetInt32(r, "LastSyncErrorCode");
+                    var catVer = WmiClient.GetString(r, "SyncCatalogVersion");
+                    var summary = errCode == 0
+                        ? (string.IsNullOrWhiteSpace(catVer) ? "Healthy" : $"Healthy (Catalog v{catVer})")
+                        : LifecycleCatalogService.FormatHexErrorCode(errCode);
+
                     supStatuses.Add(new SupSyncStatusRow
                     {
                         SiteCode = WmiClient.GetString(r, "SiteCode"),
-                        SyncServer = WmiClient.GetString(r, "SyncServer"),
+                        SyncServer = FirstNonEmpty(r, "WSUSServerName", "SyncServer", "WSUSSourceServer"),
                         SyncState = SiteHealthAnalyzer.MapSupSyncStatus(stateCode),
                         LastSyncTime = WmiClient.GetDmtfDateTime(r, "LastSyncStateTime"),
+                        LastSuccessfulSyncTime = WmiClient.GetDmtfDateTime(r, "LastSuccessfulSyncTime"),
                         LastSyncErrorCode = errCode,
-                        StatusSummary = errCode == 0 ? "Healthy" : LifecycleCatalogService.FormatHexErrorCode(errCode)
+                        CatalogVersion = catVer,
+                        StatusSummary = summary
                     });
                 }
             }
@@ -1000,7 +1086,233 @@ namespace OpenCMTools.Connectors.SmsProvider
             return result;
         }
 
+        // ---- Device Collection Folder Tree & Creation ----
+
+        public async Task<SmsCollectionTreeSnapshot> GetDeviceCollectionTreeAsync(
+            string server,
+            string siteCode,
+            CancellationToken ct = default)
+        {
+            var ns = SiteNamespace(siteCode);
+            var snapshot = new SmsCollectionTreeSnapshot();
+            var folderMap = new Dictionary<int, SmsCollectionFolderNode>
+            {
+                [0] = snapshot.RootFolder
+            };
+
+            // 1. Load Device Collection Folders (ObjectType = 5000)
+            try
+            {
+                var nodeRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT ContainerNodeID, Name, ParentContainerNodeID FROM SMS_ObjectContainerNode WHERE ObjectType = 5000",
+                    ct: ct).ConfigureAwait(false);
+
+                foreach (var r in nodeRows)
+                {
+                    var id = WmiClient.GetInt32(r, "ContainerNodeID");
+                    if (id <= 0) continue;
+                    folderMap[id] = new SmsCollectionFolderNode
+                    {
+                        ContainerNodeId = id,
+                        ParentContainerNodeId = WmiClient.GetInt32(r, "ParentContainerNodeID"),
+                        Name = WmiClient.GetString(r, "Name")
+                    };
+                }
+
+                foreach (var node in folderMap.Values.Where(n => n.ContainerNodeId > 0).OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (folderMap.TryGetValue(node.ParentContainerNodeId, out var parent))
+                    {
+                        parent.Children.Add(node);
+                    }
+                    else
+                    {
+                        snapshot.RootFolder.Children.Add(node);
+                    }
+                }
+
+                PopulateFolderPaths(snapshot.RootFolder, "Root");
+            }
+            catch
+            {
+                // Folder metadata is optional; fall back to flat Root
+            }
+
+            // 2. Map CollectionID -> ContainerNodeID
+            var colToFolder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var itemRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT InstanceKey, ContainerNodeID FROM SMS_ObjectContainerItem WHERE ObjectType = 5000",
+                    ct: ct).ConfigureAwait(false);
+
+                foreach (var r in itemRows)
+                {
+                    var key = WmiClient.GetString(r, "InstanceKey");
+                    var cid = WmiClient.GetInt32(r, "ContainerNodeID");
+                    if (!string.IsNullOrWhiteSpace(key))
+                    {
+                        colToFolder[key] = cid;
+                    }
+                }
+            }
+            catch { }
+
+            // 3. Load all Device Collections (CollectionType = 2)
+            var colRows = await _wmi.QueryAsync(
+                server,
+                ns,
+                "SELECT CollectionID, Name, MemberCount, Comment, LimitToCollectionID, LimitToCollectionName FROM SMS_Collection WHERE CollectionType = 2",
+                ct: ct).ConfigureAwait(false);
+
+            foreach (var r in colRows)
+            {
+                var colId = WmiClient.GetString(r, "CollectionID");
+                var folderId = colToFolder.TryGetValue(colId, out var fid) ? fid : 0;
+                var folderPath = folderMap.TryGetValue(folderId, out var fnode) ? fnode.FullPath : "Root";
+
+                snapshot.Collections.Add(new SmsCollectionSummary
+                {
+                    CollectionId = colId,
+                    Name = WmiClient.GetString(r, "Name"),
+                    MemberCount = WmiClient.GetInt32(r, "MemberCount"),
+                    Comment = WmiClient.GetString(r, "Comment"),
+                    LimitToCollectionId = WmiClient.GetString(r, "LimitToCollectionID"),
+                    LimitToCollectionName = WmiClient.GetString(r, "LimitToCollectionName"),
+                    ContainerNodeId = folderId,
+                    FolderPath = folderPath
+                });
+            }
+
+            snapshot.Collections = snapshot.Collections
+                .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return snapshot;
+        }
+
+        private static void PopulateFolderPaths(SmsCollectionFolderNode node, string path)
+        {
+            node.FullPath = path;
+            node.Children = node.Children.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (var child in node.Children)
+            {
+                PopulateFolderPaths(child, $"{path}\\{child.Name}");
+            }
+        }
+
+        public Task<SmsCollectionSummary> CreateDeviceCollectionAsync(
+            string server,
+            string siteCode,
+            string name,
+            string limitingCollectionId,
+            string comment,
+            int parentContainerNodeId = 0,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Collection name is required.", nameof(name));
+            if (string.IsNullOrWhiteSpace(limitingCollectionId)) limitingCollectionId = "SMS00001";
+
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var ns = SiteNamespace(siteCode);
+                var scope = _wmi.CreateScope(server, ns);
+
+                using var colClass = new ManagementClass(scope, new ManagementPath("SMS_Collection"), null);
+                using var newCol = colClass.CreateInstance();
+                newCol["Name"] = name.Trim();
+                newCol["Comment"] = (comment ?? string.Empty).Trim();
+                newCol["OwnedByThisSite"] = true;
+                newCol["CollectionType"] = 2u; // Device Collection
+                newCol["LimitToCollectionID"] = limitingCollectionId.Trim();
+                newCol["RefreshType"] = 2u; // Periodic update
+
+                var path = newCol.Put();
+                newCol.Get();
+                var newId = newCol["CollectionID"]?.ToString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(newId) && path != null)
+                {
+                    var rawPath = path.RelativePath ?? string.Empty;
+                    int q1 = rawPath.IndexOf('"');
+                    int q2 = rawPath.LastIndexOf('"');
+                    if (q1 >= 0 && q2 > q1) newId = rawPath.Substring(q1 + 1, q2 - q1 - 1);
+                }
+
+                // Optionally move into the target MECM Console folder
+                if (parentContainerNodeId > 0 && !string.IsNullOrWhiteSpace(newId))
+                {
+                    try
+                    {
+                        using var containerClass = new ManagementClass(scope, new ManagementPath("SMS_ObjectContainerItem"), null);
+                        using var inParams = containerClass.GetMethodParameters("MoveMembers");
+                        inParams["InstanceKeys"] = new[] { newId };
+                        inParams["ContainerNodeID"] = 0u;
+                        inParams["TargetContainerNodeID"] = (uint)parentContainerNodeId;
+                        inParams["ObjectType"] = 5000u;
+                        containerClass.InvokeMethod("MoveMembers", inParams, null);
+                    }
+                    catch
+                    {
+                        // Collection was created successfully at Root; folder move is best-effort
+                    }
+                }
+
+                return new SmsCollectionSummary
+                {
+                    CollectionId = newId,
+                    Name = name.Trim(),
+                    Comment = (comment ?? string.Empty).Trim(),
+                    LimitToCollectionId = limitingCollectionId.Trim(),
+                    ContainerNodeId = parentContainerNodeId,
+                    MemberCount = 0
+                };
+            }, ct);
+        }
+
         // ---- Phase 3A Local Helpers ----
+
+        private static string FirstNonEmpty(Dictionary<string, object?> row, params string[] keys)
+        {
+            foreach (var k in keys)
+            {
+                var v = WmiClient.GetString(row, k);
+                if (!string.IsNullOrWhiteSpace(v)) return v;
+            }
+            return string.Empty;
+        }
+
+        private static string MapAppEnforcementState(int? state) => state switch
+        {
+            null => string.Empty,
+            0 => "Enforcement State Unknown",
+            1 => "Enforcement started",
+            2 => "Waiting for content",
+            3 => "Waiting for another installation",
+            4 => "Waiting for maintenance window",
+            5 => "Restart required before installing",
+            6 => "General failure",
+            7 => "Pending installation",
+            8 => "Installing",
+            9 => "Pending system restart",
+            10 => "Successfully installed",
+            11 => "Failed to install",
+            12 => "Downloading content",
+            13 => "Downloaded content",
+            14 => "Failed to download content",
+            1000 => "Success",
+            1001 => "Already compliant",
+            1002 => "Simulate success",
+            2000 => "In progress",
+            3000 => "Requirements not met",
+            4000 => "Unknown",
+            5000 => "Deployment failed",
+            _ => $"State {state.Value}"
+        };
 
         private static List<string> NormalizeIds(IEnumerable<string>? collectionIds) =>
             (collectionIds ?? Enumerable.Empty<string>())

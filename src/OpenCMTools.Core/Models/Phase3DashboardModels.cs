@@ -307,6 +307,22 @@ namespace OpenCMTools.Core.Models
         public string StorageObject { get; set; } = string.Empty;
         public string Status { get; set; } = "OK";
         public int PercentFree { get; set; }
+        public string PercentFreeDisplay
+        {
+            get
+            {
+                if (PercentFree == -2)
+                {
+                    if (TotalSpaceGb > 0)
+                    {
+                        var allocPct = (int)Math.Round((FreeSpaceGb * 100.0) / TotalSpaceGb);
+                        return $"{allocPct}% (Auto-Grow)";
+                    }
+                    return "Auto-Growth";
+                }
+                return PercentFree < 0 ? "N/A" : $"{PercentFree}%";
+            }
+        }
         public double FreeSpaceGb { get; set; }
         public double TotalSpaceGb { get; set; }
         public string DiskHealth { get; set; } = "Healthy";
@@ -318,7 +334,9 @@ namespace OpenCMTools.Core.Models
         public string SyncServer { get; set; } = string.Empty;
         public string SyncState { get; set; } = "Unknown";
         public DateTime? LastSyncTime { get; set; }
+        public DateTime? LastSuccessfulSyncTime { get; set; }
         public int LastSyncErrorCode { get; set; }
+        public string CatalogVersion { get; set; } = string.Empty;
         public string StatusSummary { get; set; } = string.Empty;
     }
 

@@ -11,6 +11,8 @@ namespace OpenCMTools.Core.Interfaces
     {
         bool TryAutoDiscover(out string server, out string siteCode);
         Task<IReadOnlyList<SmsCollectionSummary>> GetDeviceCollectionsAsync(string server, string siteCode, CancellationToken ct = default);
+        Task<SmsCollectionTreeSnapshot> GetDeviceCollectionTreeAsync(string server, string siteCode, CancellationToken ct = default);
+        Task<SmsCollectionSummary> CreateDeviceCollectionAsync(string server, string siteCode, string name, string limitingCollectionId, string comment, int parentContainerNodeId = 0, CancellationToken ct = default);
         Task<IReadOnlyList<TargetDevice>> GetCollectionMembersAsync(string server, string siteCode, string collectionId, CancellationToken ct = default);
         Task<IReadOnlyList<ConfigMgrDeviceRecord>> GetCollectionDeviceRecordsAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
         Task<IReadOnlyList<DeviceCollectionMembershipInfo>> GetDeviceCollectionsForAssetAsync(string server, string siteCode, TargetDevice device, CancellationToken ct = default);
