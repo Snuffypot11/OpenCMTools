@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OpenCMTools.UI.Controls"
         Title="Remote Log Viewer"
-        Width="1260" Height="740"
+        Width="1280" Height="760"
         MinWidth="960" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}">
@@ -17,31 +17,44 @@
     <!-- Header & Toolbar -->
     <DockPanel Grid.Row="0" Margin="0,0,0,10">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <CheckBox x:Name="LiveTailCheck" Content="Live Tail (3s)" VerticalAlignment="Center" Margin="0,0,10,0"
-                  ToolTip="Automatically re-read selected log(s) every 3 seconds and scroll to newest entry"
+        <CheckBox x:Name="LiveTailCheck" Content="Live Tail" IsChecked="True" VerticalAlignment="Center" Margin="0,0,6,0"
+                  ToolTip="Automatically watch selected log(s) for new entries, update modified times, and scroll to newest entry"
                   Checked="LiveTail_Changed" Unchecked="LiveTail_Changed" />
+        <ComboBox x:Name="LiveTailIntervalCombo" Width="88" Margin="0,0,12,0" VerticalAlignment="Center"
+                  ToolTip="Live Tail update interval (Live uses instant file change notifications with 1s metadata fallback)"
+                  SelectionChanged="LiveTailInterval_Changed">
+          <ComboBoxItem Content="Live" Tag="0" IsSelected="True" />
+          <ComboBoxItem Content="1s" Tag="1" />
+          <ComboBoxItem Content="3s" Tag="3" />
+          <ComboBoxItem Content="10s" Tag="10" />
+          <ComboBoxItem Content="30s" Tag="30" />
+        </ComboBox>
         <Button x:Name="OpenCmTraceButton" Content="Open in CMTrace" Style="{DynamicResource StandardButton}" Margin="0,0,6,0" Click="OpenCmTrace_Click" />
         <Button x:Name="OpenOneTraceButton" Content="Open in OneTrace" Style="{DynamicResource StandardButton}" Margin="0,0,6,0" Click="OpenOneTrace_Click" />
         <Button Content="Refresh Logs" Style="{DynamicResource StandardButton}" Click="RefreshLogs_Click" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="ToggleLogPaneButton" Content="Hide Logs" Style="{DynamicResource StandardButton}" Padding="10,4" Margin="0,0,10,0"
+                ToolTip="Collapse or expand the remote log file selector pane"
+                Click="ToggleLogPane_Click" />
         <controls:VectorIcon IconKey="ToolRemoteLogViewer" Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center" />
         <TextBlock x:Name="HeaderTitleText" Text="Remote Log Viewer" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
       </StackPanel>
     </DockPanel>
 
-    <!-- Split Workspace: Left Log Picker | Right CMTrace Viewer -->
+    <!-- Split Workspace: Collapsible Left Log Picker | Right CMTrace Viewer -->
     <Grid Grid.Row="1" Margin="0,0,0,8">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="320" MinWidth="240" />
-        <ColumnDefinition Width="6" />
+        <ColumnDefinition x:Name="LogPaneColumn" Width="340" MinWidth="250" />
+        <ColumnDefinition x:Name="LogSplitterColumn" Width="6" />
         <ColumnDefinition Width="*" MinWidth="540" />
       </Grid.ColumnDefinitions>
 
-      <!-- Left Pane: Remote Log File Picker + Description Banner -->
-      <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Padding="8">
+      <!-- Left Pane: Remote Log File Picker + Quick Presets + Description Banner -->
+      <Border x:Name="LogPaneBorder" Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Padding="8">
         <Grid>
           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -49,7 +62,26 @@
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
-          <DockPanel Grid.Row="0" Margin="0,0,0,6">
+          <!-- Quick Presets -->
+          <Border Grid.Row="0" Margin="0,0,0,6" Padding="6,5"
+                  Background="{DynamicResource AppBackgroundBrush}"
+                  BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1">
+            <StackPanel>
+              <TextBlock Text="Quick Presets" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="App Install" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="AppEnforce.log,AppDiscovery.log,AppIntentEval.log" Click="Preset_Click" />
+                <Button Content="Updates" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="WUAHandler.log,UpdatesDeployment.log,UpdatesHandler.log,ScanAgent.log" Click="Preset_Click" />
+                <Button Content="Client Health" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="CcmExec.log,CcmEval.log,LocationServices.log,ClientIDManagerStartup.log" Click="Preset_Click" />
+                <Button Content="Content / DP" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="CAS.log,ContentTransferManager.log,DataTransferService.log,LocationServices.log" Click="Preset_Click" />
+                <Button Content="Compliance" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="DCMAgent.log,CIAgent.log,DCMReporting.log" Click="Preset_Click" />
+                <Button Content="Client Setup" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="ccmsetup.log,client.msi.log" Click="Preset_Click" />
+                <Button Content="OSD / TS" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,4,4" Tag="smsts.log" Click="Preset_Click" />
+                <Button Content="Clear" Style="{DynamicResource StandardButton}" Padding="6,2" MinHeight="22" FontSize="11" Margin="0,0,0,4" Click="ClearChecks_Click" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <DockPanel Grid.Row="1" Margin="0,0,0,6">
             <TextBlock Text="Folder:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
             <ComboBox x:Name="FolderFilterCombo" SelectionChanged="LogFilter_Changed">
               <ComboBoxItem Content="All Log Folders" IsSelected="True" />
@@ -59,26 +91,33 @@
             </ComboBox>
           </DockPanel>
 
-          <TextBox x:Name="LogSearchBox" Grid.Row="1" Padding="6,4" Margin="0,0,0,6"
+          <TextBox x:Name="LogSearchBox" Grid.Row="2" Padding="6,4" Margin="0,0,0,6"
                    ToolTip="Filter remote log files by name, category, or description"
                    TextChanged="LogSearchBox_TextChanged" />
 
-          <DataGrid x:Name="LogFilesGrid" Grid.Row="2"
+          <DataGrid x:Name="LogFilesGrid" Grid.Row="3"
                     Style="{DynamicResource OpenCMToolsDataGrid}"
-                    IsReadOnly="False"
                     SelectionMode="Single"
                     SelectionChanged="LogFilesGrid_SelectionChanged"
                     MouseDoubleClick="LogFilesGrid_DoubleClick">
             <DataGrid.Columns>
-              <DataGridCheckBoxColumn Header="" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="30" />
+              <DataGridTemplateColumn Header="" Width="32" CanUserResize="False">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Click="LogCheckBox_Click" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Log File" Binding="{Binding FileName}" IsReadOnly="True" Width="*" MinWidth="120" />
               <DataGridTextColumn Header="Size" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="62" />
-              <DataGridTextColumn Header="Modified" Binding="{Binding LastWriteTime, StringFormat=MM-dd HH:mm}" IsReadOnly="True" Width="82" />
+              <DataGridTextColumn Header="Modified" Binding="{Binding LastWriteTime, StringFormat=MM-dd HH:mm:ss}" IsReadOnly="True" Width="96" />
             </DataGrid.Columns>
           </DataGrid>
 
           <!-- Selected Log Microsoft Learn Description Card -->
-          <Border Grid.Row="3" Margin="0,8,0,6" Padding="8"
+          <Border Grid.Row="4" Margin="0,8,0,6" Padding="8"
                   Background="{DynamicResource AppBackgroundBrush}"
                   BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1">
             <StackPanel>
@@ -87,18 +126,18 @@
                 <TextBlock x:Name="SelectedLogNameText" Text="Select a log file" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
               </DockPanel>
               <TextBlock x:Name="SelectedLogDescriptionText"
-                         Text="Select any Configuration Manager log file above to see its purpose and inspect entries. Check multiple logs to merge chronologically."
+                         Text="Select or check any Configuration Manager log file above to see its purpose and inspect entries. Check multiple logs to merge chronologically."
                          FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
             </StackPanel>
           </Border>
 
-          <DockPanel Grid.Row="4">
+          <DockPanel Grid.Row="5">
             <Button x:Name="LoadSelectedLogsButton" Content="Load / Merge Selected" Style="{DynamicResource PrimaryButton}" Click="LoadSelectedLogs_Click" />
           </DockPanel>
         </Grid>
       </Border>
 
-      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+      <GridSplitter x:Name="LogPaneSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
 
       <!-- Right Pane: Filter Bar, Error Lookup, CMTrace Grid, Message Detail -->
       <Grid Grid.Column="2">

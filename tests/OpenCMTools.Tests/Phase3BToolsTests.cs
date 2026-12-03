@@ -225,16 +225,17 @@ namespace OpenCMTools.Tests
             var sysInfoXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "SystemInfoWindow.xaml"));
             var remoteSupportXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "RemoteSupportLauncherWindow.xaml"));
 
+            var logViewerXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "RemoteLogViewerWindow.xaml"));
+
             // DisplayName resolution
             Assert.Equal(ToolActionKeys.RemoteLogViewer, ToolActionKeys.ResolveByDisplayName("Remote Log Viewer"));
-            Assert.Equal(ToolActionKeys.LaunchExternalLogViewer, ToolActionKeys.ResolveByDisplayName("Launch CMTrace / OneTrace"));
             Assert.Equal(ToolActionKeys.RemoteSupportLauncher, ToolActionKeys.ResolveByDisplayName("Remote Support Launcher"));
             Assert.Equal(ToolActionKeys.PendingRebootInspector, ToolActionKeys.ResolveByDisplayName("Pending Reboot and Maintenance Windows"));
 
-            // Single-device enforcement in DeviceActions.xml
+            // Single-device enforcement in DeviceActions.xml (standalone CMTrace/OneTrace launcher removed; kept inside Remote Log Viewer)
             Assert.Contains("DisplayName=\"Remote Support Launcher\"", deviceXml);
             Assert.Contains("DisplayName=\"Remote Log Viewer\"", deviceXml);
-            Assert.Contains("DisplayName=\"Launch CMTrace / OneTrace\"", deviceXml);
+            Assert.DoesNotContain("DisplayName=\"Launch CMTrace / OneTrace\"", deviceXml);
             Assert.Contains("DisplayName=\"Pending Reboot and Maintenance Windows\"", deviceXml);
             Assert.Contains("DisplayName=\"Pending Reboot and Maintenance Windows\"", collectionXml);
 
@@ -243,6 +244,28 @@ namespace OpenCMTools.Tests
             Assert.Contains("FlushDnsButton", sysInfoXaml);
             Assert.Contains("\"SysNetwork\"", vectorIconCs);
 
+            // Remote Log Viewer refinements: single-click checkbox template, presets, collapsible log pane, Live Tail default + interval selector, Open in CMTrace/OneTrace
+            Assert.Contains("<DataGridTemplateColumn", logViewerXaml);
+            Assert.Contains("Click=\"LogCheckBox_Click\"", logViewerXaml);
+            Assert.Contains("Click=\"Preset_Click\"", logViewerXaml);
+            Assert.Contains("x:Name=\"ToggleLogPaneButton\"", logViewerXaml);
+            Assert.Contains("x:Name=\"LiveTailCheck\" Content=\"Live Tail\" IsChecked=\"True\"", logViewerXaml);
+            Assert.Contains("x:Name=\"LiveTailIntervalCombo\"", logViewerXaml);
+            Assert.Contains("x:Name=\"OpenCmTraceButton\"", logViewerXaml);
+            Assert.Contains("x:Name=\"OpenOneTraceButton\"", logViewerXaml);
+
+            // RemoteLogFileInfo raises PropertyChanged for live Modified time / Size / IsSelected updates
+            var changedProps = new List<string>();
+            var logInfo = new RemoteLogFileInfo { FileName = "CcmExec.log" };
+            logInfo.PropertyChanged += (_, e) => { if (e.PropertyName != null) changedProps.Add(e.PropertyName); };
+            logInfo.IsSelected = true;
+            logInfo.SizeBytes = 2048;
+            logInfo.LastWriteTime = new DateTime(2026, 12, 3, 1, 2, 3);
+            Assert.Contains(nameof(RemoteLogFileInfo.IsSelected), changedProps);
+            Assert.Contains(nameof(RemoteLogFileInfo.SizeBytes), changedProps);
+            Assert.Contains(nameof(RemoteLogFileInfo.SizeDisplay), changedProps);
+            Assert.Contains(nameof(RemoteLogFileInfo.LastWriteTime), changedProps);
+
             // Remote Support Launcher RDP Shadow defaults: Control ON + Consent ON + Warning banner
             Assert.Contains("x:Name=\"ShadowControlCheck\" Content=\"Allow Control (/control)\" IsChecked=\"True\"", remoteSupportXaml);
             Assert.Contains("x:Name=\"ShadowConsentCheck\" Content=\"Require User Consent\" IsChecked=\"True\"", remoteSupportXaml);
@@ -250,14 +273,13 @@ namespace OpenCMTools.Tests
 
             // Standalone launcher updated tab headers
             Assert.Contains("Remote Tools (11)", launcherXaml);
-            Assert.Contains("Client Tools (15)", launcherXaml);
+            Assert.Contains("Client Tools (14)", launcherXaml);
             Assert.Contains("Device &amp; Power (7)", launcherXaml);
 
             // Dispatcher + Launcher + Distinct Duotone/Outline icons
             var expectedTools = new[]
             {
                 (ConstName: "ToolActionKeys.RemoteLogViewer", Icon: "ToolRemoteLogViewer"),
-                (ConstName: "ToolActionKeys.LaunchExternalLogViewer", Icon: "ToolCmTrace"),
                 (ConstName: "ToolActionKeys.RemoteSupportLauncher", Icon: "ToolRemoteSupport"),
                 (ConstName: "ToolActionKeys.PendingRebootInspector", Icon: "ToolPendingReboot")
             };

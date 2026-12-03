@@ -19,8 +19,8 @@ Settings are stored per-user as plain JSON in:
 OpenCMTools has **zero mandatory external dependencies**. All optional external companions can be left blank for automatic detection (where supported) or pointed to a custom path:
 
 - **Sysinternals PsExec (`PsExec.exe` / `PsExec64.exe`):** Only needed for **Remote Tools → Interactive Command Prompt**. Click **Browse...** to select your local copy, toggle **Run as Local SYSTEM (`-s`)** and **`-accepteula`**, or supply additional CLI flags.
-- **Microsoft CMTrace (`CMTrace.exe`):** Auto-detected from your MECM Admin Console `bin\`, `C:\Windows\CCM\`, Support Center, or `PATH`. Used by **Client Tools → Launch CMTrace / OneTrace**.
-- **Microsoft OneTrace (`OneTrace.exe`):** Auto-detected from Configuration Manager Support Center / Admin Console paths. Used by **Client Tools → Launch CMTrace / OneTrace**.
+- **Microsoft CMTrace (`CMTrace.exe`):** Auto-detected from your MECM Admin Console `bin\`, `C:\Windows\CCM\`, Support Center, or `PATH`. Used by **Open in CMTrace** inside **Client Tools → Remote Log Viewer**.
+- **Microsoft OneTrace (`OneTrace.exe`):** Auto-detected from Configuration Manager Support Center / Admin Console paths. Used by **Open in OneTrace** inside **Client Tools → Remote Log Viewer**.
 - **MECM Remote Control Viewer (`CmRcViewer.exe`):** Auto-detected from `<AdminConsole>\bin\i386\CmRcViewer.exe` (via `SMS_ADMIN_UI_PATH` or standard console install directories). Used by **Remote Tools → Remote Support Launcher**.
 
 ---

@@ -122,7 +122,6 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void RerunDeployment_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.RerunDeployment);
         private void MachinePolicy_Click(object sender, RoutedEventArgs e) => DispatchSelected(ClientActionRegistry.MachinePolicyRetrievalAndEval);
         private void RemoteLogViewer_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.RemoteLogViewer);
-        private void LaunchExternalLogViewer_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.LaunchExternalLogViewer);
         private void OpenClientLogs_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.OpenClientLogs);
         private void StatusMessages_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.DeviceStatusMessages);
         private void AddToCollection_Click(object sender, RoutedEventArgs e) => DispatchSelected(ToolActionKeys.AddDevicesToCollection);

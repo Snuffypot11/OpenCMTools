@@ -139,6 +139,32 @@ namespace OpenCMTools.Connectors.Services
             return text;
         }
 
+        public Task<List<(RemoteLogFileInfo Log, long SizeBytes, DateTime LastWriteTime, bool Changed)>> CheckLogFileChangesAsync(
+            IEnumerable<RemoteLogFileInfo> logFiles,
+            CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                var updates = new List<(RemoteLogFileInfo Log, long SizeBytes, DateTime LastWriteTime, bool Changed)>();
+                foreach (var log in logFiles ?? Enumerable.Empty<RemoteLogFileInfo>())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var fi = new FileInfo(log.FullUncPath);
+                        if (!fi.Exists) continue;
+                        bool changed = fi.Length != log.SizeBytes || fi.LastWriteTime != log.LastWriteTime;
+                        updates.Add((log, fi.Length, fi.LastWriteTime, changed));
+                    }
+                    catch
+                    {
+                        // Ignore transient SMB/file rotation race
+                    }
+                }
+                return updates;
+            }, ct);
+        }
+
         public static string? FormatWin32Error(int code)
         {
             try
@@ -152,6 +178,12 @@ namespace OpenCMTools.Connectors.Services
             }
         }
 
+        /// <summary>
+        /// Launches CMTrace.exe or OneTrace.exe for the given UNC log path(s).
+        /// Because CMTrace.exe does not accept multiple space-separated file paths on a single command line,
+        /// each selected log is passed in its own invocation (with a brief stagger so single-instance MDI/tab
+        /// handoff opens each log cleanly in its own tab/window).
+        /// </summary>
         public static void LaunchExternalViewer(string executablePath, IEnumerable<string> uncLogPaths)
         {
             if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
@@ -164,13 +196,30 @@ namespace OpenCMTools.Connectors.Services
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var args = string.Join(" ", paths.Select(p => $"\"{p}\""));
-            Process.Start(new ProcessStartInfo
+            if (paths.Count == 0)
             {
-                FileName = executablePath,
-                Arguments = args,
-                UseShellExecute = true
-            });
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = executablePath,
+                    UseShellExecute = true
+                });
+                return;
+            }
+
+            for (int i = 0; i < paths.Count; i++)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = executablePath,
+                    Arguments = $"\"{paths[i]}\"",
+                    UseShellExecute = true
+                });
+
+                if (i < paths.Count - 1)
+                {
+                    Thread.Sleep(180);
+                }
+            }
         }
     }
 }

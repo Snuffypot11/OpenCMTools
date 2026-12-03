@@ -35,13 +35,33 @@
       <StackPanel>
         <TextBlock Text="Quick Support Launchers" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8" />
 
-        <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
-          <Button x:Name="MecmRemoteControlButton" Content="MECM Remote Control" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0" Click="LaunchMecmRc_Click" />
-          <Button Content="Remote Desktop (RDP)" Style="{DynamicResource StandardButton}" Margin="0,0,8,0" Click="LaunchRdp_Click" />
-          <Button x:Name="ShadowSessionButton" Content="RDP Shadow Selected Session" Style="{DynamicResource StandardButton}" Margin="0,0,14,0" Click="LaunchShadow_Click" />
-          <CheckBox x:Name="ShadowControlCheck" Content="Allow Control (/control)" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0" />
-          <CheckBox x:Name="ShadowConsentCheck" Content="Require User Consent" IsChecked="True" VerticalAlignment="Center"
-                    Checked="ShadowConsent_Changed" Unchecked="ShadowConsent_Changed" />
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+          <!-- Launcher 1: MECM Remote Control -->
+          <Button x:Name="MecmRemoteControlButton" Content="MECM Remote Control" Style="{DynamicResource PrimaryButton}" VerticalAlignment="Center" Click="LaunchMecmRc_Click" />
+
+          <!-- Divider -->
+          <Border Width="1" Height="28" Margin="12,0" Background="{DynamicResource BorderBrushSubtle}" VerticalAlignment="Center" />
+
+          <!-- Launcher 2: Standard RDP -->
+          <Button Content="Remote Desktop (RDP)" Style="{DynamicResource StandardButton}" VerticalAlignment="Center" Click="LaunchRdp_Click" />
+
+          <!-- Divider -->
+          <Border Width="1" Height="28" Margin="12,0" Background="{DynamicResource BorderBrushSubtle}" VerticalAlignment="Center" />
+
+          <!-- Launcher 3: RDP Shadow + Shadow-Only Options grouped together -->
+          <Border Padding="8,4"
+                  Background="{DynamicResource AppBackgroundBrush}"
+                  BorderBrush="{DynamicResource BorderBrushSubtle}"
+                  BorderThickness="1">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="ShadowSessionButton" Content="RDP Shadow Selected Session" Style="{DynamicResource StandardButton}" Margin="0,0,12,0" Click="LaunchShadow_Click" />
+              <CheckBox x:Name="ShadowControlCheck" Content="Allow Control (/control)" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"
+                        ToolTip="RDP Shadow option: allows interacting with the shadowed session (uncheck for view-only)" />
+              <CheckBox x:Name="ShadowConsentCheck" Content="Require User Consent" IsChecked="True" VerticalAlignment="Center"
+                        ToolTip="RDP Shadow option: prompts the signed-in user for permission before shadowing"
+                        Checked="ShadowConsent_Changed" Unchecked="ShadowConsent_Changed" />
+            </StackPanel>
+          </Border>
         </WrapPanel>
 
         <TextBlock x:Name="MecmRcStatusText" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" />

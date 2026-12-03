@@ -169,10 +169,6 @@ namespace OpenCMTools.UI
                     new RemoteLogViewerWindow(devices[0], new RemoteLogService(), settings).Show();
                     break;
 
-                case ToolActionKeys.LaunchExternalLogViewer:
-                    new ExternalLogLauncherWindow(devices[0], new RemoteLogService(), settingsService, settings).Show();
-                    break;
-
                 case ToolActionKeys.RefreshUpdatesComplianceState:
                     new BulkActionResultWindow("Refresh Updates Compliance State", devices, endpointService.RefreshUpdatesComplianceStateAsync, settings).Show();
                     break;

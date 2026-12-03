@@ -15,7 +15,6 @@ namespace OpenCMTools.Core.Models
         public const string OpenClientInstallLogs = "ClientTool.OpenClientInstallLogs";
         public const string OpenClientLogs = "ClientTool.OpenClientLogs";
         public const string RemoteLogViewer = "ClientTool.RemoteLogViewer";
-        public const string LaunchExternalLogViewer = "ClientTool.LaunchExternalLogViewer";
         public const string RefreshUpdatesComplianceState = "ClientTool.RefreshUpdatesComplianceState";
         public const string RemoteSoftwareCenter = "ClientTool.RemoteSoftwareCenter";
         public const string RerunDeployment = "ClientTool.RerunDeployment";
@@ -97,8 +96,6 @@ namespace OpenCMTools.Core.Models
             map["Open Client Installation Log File Folder"] = OpenClientInstallLogs;
             map["Open Client Log File Folder"] = OpenClientLogs;
             map["Remote Log Viewer"] = RemoteLogViewer;
-            map["Launch CMTrace / OneTrace"] = LaunchExternalLogViewer;
-            map["CMTrace / OneTrace Launcher"] = LaunchExternalLogViewer;
             map["Refresh Updates Compliance State"] = RefreshUpdatesComplianceState;
             map["Remote Software Center"] = RemoteSoftwareCenter;
             map["Rerun Deployment"] = RerunDeployment;

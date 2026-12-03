@@ -1,6 +1,6 @@
 # Client Actions & Client Tools
 
-OpenCMTools provides one-click access to all **12 ConfigMgr Client Actions** and **15 Client Tools** on Devices (with a curated subset of **6 Client Actions** and **5 Client Tools** exposed on the Device Collection menu, and all tools runnable against collections via the [Standalone App](../getting-started/standalone-app.md)).
+OpenCMTools provides one-click access to all **12 ConfigMgr Client Actions** and **14 Client Tools** on Devices (with a curated subset of **6 Client Actions** and **5 Client Tools** exposed on the Device Collection menu, and all tools runnable against collections via the [Standalone App](../getting-started/standalone-app.md)).
 
 ---
 
@@ -25,7 +25,7 @@ All actions execute via WMI (`root\ccm:SMS_Client.TriggerSchedule`) concurrently
 
 ---
 
-## Client Tools (15)
+## Client Tools (14)
 
 ### Client Information (Multi-Device)
 Opens a multi-tab ConfigMgr client inspector supporting single devices, multi-select, and Device Collections:
@@ -37,13 +37,11 @@ Opens a multi-tab ConfigMgr client inspector supporting single devices, multi-se
 ### Remote Log Viewer *(Single Device Only)*
 Built-in CMTrace-style remote SMB log inspector for `\\<device>\C$\Windows\CCM\Logs`, `\\<device>\C$\Windows\ccmsetup\Logs`, and `SMSTSLog` — zero external tools required:
 
-- **Microsoft Learn Log Descriptions:** Every discovered log (including rotated `-YYYYMMDD-HHMMSS.log` archives and user-scoped `SCClient_*` / `SCNotify_*` logs) displays its official category and clear plain-English description when selected or hovered.
-- **Multi-Log Chronological Merge:** Check multiple logs (e.g., `AppEnforce.log` + `AppDiscovery.log` + `CAS.log` + `DataTransferService.log`) to merge their entries into a single sorted timeline, or click one of the built-in troubleshooting presets (**Apps**, **Updates**, **Client Health**, **Content / DP**, **OSD / TS**).
+- **Collapsible Log Picker & Microsoft Learn Log Descriptions:** Collapse or expand the left log file selector (`Hide Logs` / `Show Logs`) to maximize log reading width. Every discovered log (including rotated `-YYYYMMDD-HHMMSS.log` archives and user-scoped `SCClient_*` / `SCNotify_*` logs) displays its official category and clear plain-English description when selected or checked.
+- **Quick Troubleshooting Presets & Multi-Log Merge:** Single-click checkboxes to select multiple logs and merge them chronologically, or click a built-in preset (**App Install**, **Updates**, **Client Health**, **Content / DP**, **Compliance**, **Client Setup**, **OSD / TS**).
 - **CMTrace Parsing & Severity Highlighting:** Parses multi-line `<![LOG[...]LOG]!>` entries (with plain-text fallback for `client.msi.log` / `WindowsUpdate.log`), highlighting **Warnings** in amber and **Errors** in red.
-- **Live Tail, Filtering & Error Code Lookup:** Toggle **Live Tail** (auto-polls every 2 seconds with non-locking file reads), filter by severity or keyword/regex, decode ConfigMgr/Windows/MSI/WSUS/WinHTTP hex or decimal error codes inline, and export filtered entries to CSV. Also available directly from the **Deployment Status Monitor** asset drill-down right-click menu.
-
-### Launch CMTrace / OneTrace *(Single Device Only)*
-Prefer Microsoft's native **CMTrace.exe** or **OneTrace.exe**? This launcher lists the remote endpoint's ConfigMgr logs alongside their official **Microsoft Learn descriptions** and troubleshooting presets, then opens your selected UNC log paths directly in your auto-detected or configured `CMTrace.exe` or `OneTrace.exe` *(configurable in [Settings → External Tools](../getting-started/settings.md))*.
+- **Live Tail (`Live`, `1s`, `3s`, `10s`, `30s`), Filtering & Error Code Lookup:** Enabled by default in **Live** mode (instant SMB change notifications with 1s metadata fallback; updates modified timestamps and sizes live and only re-reads when files change). Filter by severity or keyword/regex, decode ConfigMgr/Windows/MSI/WSUS/WinHTTP hex or decimal error codes inline, and export filtered entries to CSV.
+- **Open in CMTrace / Open in OneTrace:** Prefer Microsoft's native **CMTrace.exe** or **OneTrace.exe**? Click **Open in CMTrace** or **Open in OneTrace** directly from the toolbar to open each checked/selected UNC log path as its own tab/window in your auto-detected or configured viewer *(configurable in [Settings → External Tools](../getting-started/settings.md))*. Also available directly from the **Deployment Status Monitor** asset drill-down right-click menu.
 
 ### Show Collections - Advanced
 Queries the SMS Provider to display:

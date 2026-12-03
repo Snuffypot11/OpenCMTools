@@ -49,7 +49,6 @@
           <MenuItem Header="Machine Policy Retrieval and Evaluation Cycle" Click="MachinePolicy_Click" />
           <Separator />
           <MenuItem Header="Remote Log Viewer" Click="RemoteLogViewer_Click" />
-          <MenuItem Header="Launch CMTrace / OneTrace" Click="LaunchExternalLogViewer_Click" />
           <MenuItem Header="Open Client Log File Folder" Click="OpenClientLogs_Click" />
           <MenuItem Header="Device Status Messages" Click="StatusMessages_Click" />
           <MenuItem Header="Add Device(s) to Collection" Click="AddToCollection_Click" />

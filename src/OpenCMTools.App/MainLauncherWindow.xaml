@@ -149,7 +149,7 @@
                 <WrapPanel x:Name="ClientActionsPanel" Orientation="Horizontal" />
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="Client Tools (15)">
+            <TabItem Header="Client Tools (14)">
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                 <WrapPanel x:Name="ClientToolsPanel" Orientation="Horizontal" />
               </ScrollViewer>

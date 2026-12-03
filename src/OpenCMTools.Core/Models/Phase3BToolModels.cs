@@ -1,24 +1,66 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace OpenCMTools.Core.Models
 {
-    public sealed class RemoteLogFileInfo
+    public sealed class RemoteLogFileInfo : INotifyPropertyChanged
     {
+        private long _sizeBytes;
+        private DateTime _lastWriteTime;
+        private bool _isSelected;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
         public string FileName { get; set; } = string.Empty;
         public string FullUncPath { get; set; } = string.Empty;
         public string FolderLabel { get; set; } = string.Empty;
-        public long SizeBytes { get; set; }
-        public DateTime LastWriteTime { get; set; }
+
+        public long SizeBytes
+        {
+            get => _sizeBytes;
+            set
+            {
+                if (_sizeBytes == value) return;
+                _sizeBytes = value;
+                OnPropertyChanged(nameof(SizeBytes));
+                OnPropertyChanged(nameof(SizeDisplay));
+            }
+        }
+
+        public DateTime LastWriteTime
+        {
+            get => _lastWriteTime;
+            set
+            {
+                if (_lastWriteTime == value) return;
+                _lastWriteTime = value;
+                OnPropertyChanged(nameof(LastWriteTime));
+            }
+        }
+
         public string Category { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
-        public bool IsSelected { get; set; }
+
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (_isSelected == value) return;
+                _isSelected = value;
+                OnPropertyChanged(nameof(IsSelected));
+            }
+        }
 
         public string SizeDisplay => SizeBytes >= 1024 * 1024
             ? $"{SizeBytes / (1024.0 * 1024.0):0.0} MB"
             : SizeBytes >= 1024
                 ? $"{SizeBytes / 1024.0:0.0} KB"
                 : $"{SizeBytes} B";
+
+        private void OnPropertyChanged(string propertyName) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
     public enum CmTraceSeverity

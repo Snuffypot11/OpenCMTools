@@ -77,10 +77,9 @@ namespace OpenCMTools.App
                 Add("Client Actions", action.DisplayName, action.Key, "ToolClientAction", quick: quick);
             }
 
-            // 3. Client Tools (15)
+            // 3. Client Tools (14)
             Add("Client Tools", "Client Information", ToolActionKeys.ClientInformation, "ToolClientInfo", quick: true);
             Add("Client Tools", "Remote Log Viewer", ToolActionKeys.RemoteLogViewer, "ToolRemoteLogViewer", quick: true);
-            Add("Client Tools", "Launch CMTrace / OneTrace", ToolActionKeys.LaunchExternalLogViewer, "ToolCmTrace");
             Add("Client Tools", "Show Collections - Advanced", ToolActionKeys.ShowCollectionsAdvanced, "ToolCollections");
             Add("Client Tools", "Add Device(s) to Collection", ToolActionKeys.AddDevicesToCollection, "ToolCollections");
             Add("Client Tools", "Device Status Messages", ToolActionKeys.DeviceStatusMessages, "ToolStatusMessages", quick: true);

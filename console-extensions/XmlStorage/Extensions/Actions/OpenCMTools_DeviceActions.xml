@@ -559,24 +559,6 @@
             <Method>Execute</Method>
             </ActionAssembly>
           </ActionDescription>
-        <ActionDescription Class="AssemblyType" DisplayName="Launch CMTrace / OneTrace" MnemonicDisplayName="Launch CMTrace / OneTrace" Description="Open remote ConfigMgr logs directly in Microsoft CMTrace.exe or OneTrace.exe with troubleshooting presets" SelectionMode="Single">
-          <ShowOn>
-            <string>ContextMenu</string>
-            <string>DefaultHomeTab</string>
-            </ShowOn>
-          <ImagesDescription>
-            <ResourceAssembly>
-              <Assembly>OpenCMTools.Icons.dll</Assembly>
-              <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
-              </ResourceAssembly>
-            <ImageResourceName>ToolCmTrace</ImageResourceName>
-            </ImagesDescription>
-          <ActionAssembly>
-            <Assembly>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.ConsoleExtension.dll</Assembly>
-            <Type>OpenCMTools.ConsoleExtension.OpenCMToolsActionHandler</Type>
-            <Method>Execute</Method>
-            </ActionAssembly>
-          </ActionDescription>
         <ActionDescription Class="AssemblyType" DisplayName="Open Client Log File Folder" MnemonicDisplayName="Open Client Log File Folder" Description="Open \\host\C$\Windows\CCM\Logs" SelectionMode="Single">
           <ShowOn>
             <string>ContextMenu</string>

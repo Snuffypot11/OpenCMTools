@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -28,11 +29,15 @@ namespace OpenCMTools.UI.Views.Tools
         private readonly string? _initialLogFileName;
         private readonly ObservableCollection<DeviceErrorEntry> _errors = new ObservableCollection<DeviceErrorEntry>();
         private readonly DispatcherTimer _tailTimer;
+        private readonly DispatcherTimer _watcherDebounceTimer;
+        private readonly List<FileSystemWatcher> _fileWatchers = new List<FileSystemWatcher>();
 
         private List<RemoteLogFileInfo> _allLogs = new List<RemoteLogFileInfo>();
         private List<RemoteLogFileInfo> _loadedLogs = new List<RemoteLogFileInfo>();
         private List<CmTraceLogEntry> _allEntries = new List<CmTraceLogEntry>();
         private bool _isLoadingEntries;
+        private bool _isLogPaneCollapsed;
+        private GridLength _savedLogPaneWidth = new GridLength(340);
 
         public RemoteLogViewerWindow(
             TargetDevice device,
@@ -51,25 +56,60 @@ namespace OpenCMTools.UI.Views.Tools
             Title = $"Remote Log Viewer - {_device.DisplayName}";
             HeaderTitleText.Text = $"Remote Log Viewer — {_device.DisplayName}";
 
-            _tailTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-            _tailTimer.Tick += async (_, __) => await LoadEntriesAsync(_loadedLogs, scrollToEnd: true, silent: true);
+            _tailTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _tailTimer.Tick += async (_, __) => await PollLiveTailAsync();
 
-            Closed += (_, __) => _tailTimer.Stop();
-            Loaded += async (_, __) => await DiscoverLogsAsync();
+            _watcherDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+            _watcherDebounceTimer.Tick += async (_, __) =>
+            {
+                _watcherDebounceTimer.Stop();
+                await PollLiveTailAsync();
+            };
+
+            Closed += (_, __) => StopLiveTail();
+            Loaded += async (_, __) =>
+            {
+                await DiscoverLogsAsync();
+                ConfigureLiveTail();
+            };
         }
 
-        private async Task DiscoverLogsAsync()
+        private async Task DiscoverLogsAsync(bool preserveSelection = false)
         {
+            var previouslyChecked = preserveSelection
+                ? new HashSet<string>(_allLogs.Where(l => l.IsSelected).Select(l => l.FullUncPath), StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var previouslyLoadedPaths = preserveSelection
+                ? new HashSet<string>(_loadedLogs.Select(l => l.FullUncPath), StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             StatusText.Text = $"Discovering ConfigMgr logs on {_device.DisplayName}...";
             _errors.Clear();
             try
             {
                 var found = await _logService.DiscoverLogsAsync(_device);
                 _allLogs = found.ToList();
+
+                if (preserveSelection && previouslyChecked.Count > 0)
+                {
+                    foreach (var log in _allLogs)
+                    {
+                        if (previouslyChecked.Contains(log.FullUncPath))
+                        {
+                            log.IsSelected = true;
+                        }
+                    }
+                }
+
+                if (preserveSelection && previouslyLoadedPaths.Count > 0)
+                {
+                    _loadedLogs = _allLogs.Where(l => previouslyLoadedPaths.Contains(l.FullUncPath)).ToList();
+                }
+
                 ApplyLogListFilter();
                 StatusText.Text = $"Found {_allLogs.Count} log file(s) on {_device.DisplayName}.";
 
-                if (!string.IsNullOrWhiteSpace(_initialLogFileName))
+                if (!preserveSelection && !string.IsNullOrWhiteSpace(_initialLogFileName))
                 {
                     var match = _allLogs.FirstOrDefault(l => string.Equals(l.FileName, _initialLogFileName, StringComparison.OrdinalIgnoreCase));
                     if (match != null)
@@ -77,6 +117,7 @@ namespace OpenCMTools.UI.Views.Tools
                         match.IsSelected = true;
                         LogFilesGrid.SelectedItem = match;
                         LogFilesGrid.ScrollIntoView(match);
+                        UpdateSelectedLogDescription(match);
                         await LoadEntriesAsync(new[] { match }, scrollToEnd: true);
                     }
                 }
@@ -117,6 +158,14 @@ namespace OpenCMTools.UI.Views.Tools
             return new List<RemoteLogFileInfo>();
         }
 
+        private void UpdateSelectedLogDescription(RemoteLogFileInfo? info)
+        {
+            if (info == null) return;
+            SelectedLogNameText.Text = info.FileName;
+            SelectedLogCategoryText.Text = info.Category;
+            SelectedLogDescriptionText.Text = info.Description;
+        }
+
         private async Task LoadEntriesAsync(IReadOnlyList<RemoteLogFileInfo> logs, bool scrollToEnd, bool silent = false)
         {
             if (_isLoadingEntries || logs == null || logs.Count == 0) return;
@@ -131,8 +180,17 @@ namespace OpenCMTools.UI.Views.Tools
 
             try
             {
-                _allEntries = await _logService.ReadAndMergeLogsAsync(logs);
+                // Refresh metadata so Modified timestamp and Size always stay current
+                var metaUpdates = await _logService.CheckLogFileChangesAsync(_loadedLogs);
+                foreach (var u in metaUpdates)
+                {
+                    u.Log.SizeBytes = u.SizeBytes;
+                    u.Log.LastWriteTime = u.LastWriteTime;
+                }
+
+                _allEntries = await _logService.ReadAndMergeLogsAsync(_loadedLogs);
                 ApplyEntryFilter(scrollToEnd);
+                ConfigureLiveTail();
             }
             catch (Exception ex)
             {
@@ -146,6 +204,137 @@ namespace OpenCMTools.UI.Views.Tools
             {
                 _isLoadingEntries = false;
             }
+        }
+
+        private async Task PollLiveTailAsync()
+        {
+            if (_isLoadingEntries || _loadedLogs.Count == 0 || LiveTailCheck.IsChecked != true) return;
+
+            try
+            {
+                var updates = await _logService.CheckLogFileChangesAsync(_loadedLogs);
+                bool anyChanged = false;
+                foreach (var u in updates)
+                {
+                    if (u.Changed)
+                    {
+                        anyChanged = true;
+                        u.Log.SizeBytes = u.SizeBytes;
+                        u.Log.LastWriteTime = u.LastWriteTime;
+                    }
+                }
+
+                if (anyChanged)
+                {
+                    await LoadEntriesAsync(_loadedLogs, scrollToEnd: true, silent: true);
+                }
+            }
+            catch
+            {
+                // Silent live-tail tick
+            }
+        }
+
+        private int GetSelectedTailIntervalSeconds()
+        {
+            if (LiveTailIntervalCombo?.SelectedItem is ComboBoxItem item &&
+                int.TryParse(item.Tag?.ToString(), out var seconds))
+            {
+                return seconds;
+            }
+            return 0; // Live
+        }
+
+        private void ConfigureLiveTail()
+        {
+            if (!IsLoaded) return;
+            StopLiveTail();
+
+            if (LiveTailCheck.IsChecked != true || _loadedLogs.Count == 0)
+            {
+                return;
+            }
+
+            int intervalSeconds = GetSelectedTailIntervalSeconds();
+            if (intervalSeconds <= 0)
+            {
+                // Live mode: attach FileSystemWatcher(s) for instant SMB change notifications + 1s lightweight metadata fallback
+                AttachFileWatchers();
+                _tailTimer.Interval = TimeSpan.FromSeconds(1);
+                _tailTimer.Start();
+            }
+            else
+            {
+                _tailTimer.Interval = TimeSpan.FromSeconds(intervalSeconds);
+                _tailTimer.Start();
+            }
+        }
+
+        private void AttachFileWatchers()
+        {
+            DisposeFileWatchers();
+            var watchedDirs = _loadedLogs
+                .Select(l => Path.GetDirectoryName(l.FullUncPath))
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var watchedFileNames = new HashSet<string>(_loadedLogs.Select(l => l.FileName), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var dir in watchedDirs)
+            {
+                try
+                {
+                    var fsw = new FileSystemWatcher(dir!)
+                    {
+                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+                        Filter = "*.lo*",
+                        IncludeSubdirectories = false,
+                        EnableRaisingEvents = true
+                    };
+                    FileSystemEventHandler onChanged = (_, args) =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(args.Name) && watchedFileNames.Contains(args.Name))
+                        {
+                            Dispatcher.BeginInvoke(new Action(() =>
+                            {
+                                _watcherDebounceTimer.Stop();
+                                _watcherDebounceTimer.Start();
+                            }));
+                        }
+                    };
+                    fsw.Changed += onChanged;
+                    fsw.Created += onChanged;
+                    _fileWatchers.Add(fsw);
+                }
+                catch
+                {
+                    // SMB share may not support change notifications; 1s metadata poll fallback handles it seamlessly
+                }
+            }
+        }
+
+        private void DisposeFileWatchers()
+        {
+            foreach (var fsw in _fileWatchers)
+            {
+                try
+                {
+                    fsw.EnableRaisingEvents = false;
+                    fsw.Dispose();
+                }
+                catch
+                {
+                }
+            }
+            _fileWatchers.Clear();
+        }
+
+        private void StopLiveTail()
+        {
+            _tailTimer.Stop();
+            _watcherDebounceTimer.Stop();
+            DisposeFileWatchers();
         }
 
         private void ApplyEntryFilter(bool scrollToEnd = false)
@@ -207,6 +396,73 @@ namespace OpenCMTools.UI.Views.Tools
             }
         }
 
+        private void ToggleLogPane_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isLogPaneCollapsed)
+            {
+                _savedLogPaneWidth = LogPaneColumn.Width.Value > 0 ? LogPaneColumn.Width : new GridLength(340);
+                LogPaneColumn.MinWidth = 0;
+                LogPaneColumn.Width = new GridLength(0);
+                LogSplitterColumn.Width = new GridLength(0);
+                LogPaneBorder.Visibility = Visibility.Collapsed;
+                LogPaneSplitter.Visibility = Visibility.Collapsed;
+                ToggleLogPaneButton.Content = "Show Logs";
+                _isLogPaneCollapsed = true;
+            }
+            else
+            {
+                LogPaneBorder.Visibility = Visibility.Visible;
+                LogPaneSplitter.Visibility = Visibility.Visible;
+                LogPaneColumn.MinWidth = 250;
+                LogPaneColumn.Width = _savedLogPaneWidth;
+                LogSplitterColumn.Width = new GridLength(6);
+                ToggleLogPaneButton.Content = "Hide Logs";
+                _isLogPaneCollapsed = false;
+            }
+        }
+
+        private async void Preset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not string raw) return;
+            var targets = new HashSet<string>(
+                raw.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+
+            var matched = new List<RemoteLogFileInfo>();
+            foreach (var log in _allLogs)
+            {
+                bool match = targets.Contains(log.FileName);
+                log.IsSelected = match;
+                if (match) matched.Add(log);
+            }
+
+            if (matched.Count == 0)
+            {
+                StatusText.Text = $"No logs from preset '{btn.Content}' were found on {_device.DisplayName}.";
+                return;
+            }
+
+            UpdateSelectedLogDescription(matched[0]);
+            await LoadEntriesAsync(matched, scrollToEnd: true);
+        }
+
+        private void ClearChecks_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var log in _allLogs)
+            {
+                log.IsSelected = false;
+            }
+        }
+
+        private void LogCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is CheckBox cb && cb.DataContext is RemoteLogFileInfo info)
+            {
+                LogFilesGrid.SelectedItem = info;
+                UpdateSelectedLogDescription(info);
+            }
+        }
+
         private void LogFilter_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded) ApplyLogListFilter();
@@ -221,14 +477,23 @@ namespace OpenCMTools.UI.Views.Tools
         {
             if (LogFilesGrid.SelectedItem is RemoteLogFileInfo info)
             {
-                SelectedLogNameText.Text = info.FileName;
-                SelectedLogCategoryText.Text = info.Category;
-                SelectedLogDescriptionText.Text = info.Description;
+                UpdateSelectedLogDescription(info);
             }
         }
 
         private async void LogFilesGrid_DoubleClick(object sender, MouseButtonEventArgs e)
         {
+            // Ignore double-clicks on the checkbox itself
+            if (e.OriginalSource is DependencyObject src)
+            {
+                var current = src;
+                while (current != null && current != LogFilesGrid)
+                {
+                    if (current is CheckBox) return;
+                    current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+                }
+            }
+
             if (LogFilesGrid.SelectedItem is RemoteLogFileInfo info)
             {
                 await LoadEntriesAsync(new[] { info }, scrollToEnd: true);
@@ -248,7 +513,7 @@ namespace OpenCMTools.UI.Views.Tools
 
         private async void RefreshLogs_Click(object sender, RoutedEventArgs e)
         {
-            await DiscoverLogsAsync();
+            await DiscoverLogsAsync(preserveSelection: true);
             if (_loadedLogs.Count > 0)
             {
                 await LoadEntriesAsync(_loadedLogs, scrollToEnd: LiveTailCheck.IsChecked == true);
@@ -257,14 +522,12 @@ namespace OpenCMTools.UI.Views.Tools
 
         private void LiveTail_Changed(object sender, RoutedEventArgs e)
         {
-            if (LiveTailCheck.IsChecked == true)
-            {
-                _tailTimer.Start();
-            }
-            else
-            {
-                _tailTimer.Stop();
-            }
+            ConfigureLiveTail();
+        }
+
+        private void LiveTailInterval_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            ConfigureLiveTail();
         }
 
         private void EntryFilter_Changed(object sender, RoutedEventArgs e)
@@ -321,7 +584,21 @@ namespace OpenCMTools.UI.Views.Tools
             }
 
             var selected = GetSelectedLogFiles();
-            var paths = selected.Count > 0 ? selected.Select(l => l.FullUncPath) : _loadedLogs.Select(l => l.FullUncPath);
+            var paths = (selected.Count > 0 ? selected : _loadedLogs)
+                .Select(l => l.FullUncPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (paths.Count > 5)
+            {
+                var confirm = MessageBox.Show(this,
+                    $"Open all {paths.Count} checked log files in {toolName}?\n\nEach file will be opened in its own tab/window in {toolName}.",
+                    $"Open {paths.Count} Logs in {toolName}",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
+
             try
             {
                 RemoteLogService.LaunchExternalViewer(exePath!, paths);
