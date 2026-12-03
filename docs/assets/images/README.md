@@ -12,14 +12,12 @@ Recommended capture size: `1024×600` to `1600×900` PNG (standard 16:9 or 16:10
 | `standalone-launcher.png` | `README.md`, `docs/getting-started/standalone-app.md` | Standalone `OpenCMTools.App.exe` showing target bar, search filter, tool cards, and Settings cog button |
 | `settings-appearance.png` | `docs/getting-started/settings.md` | **OpenCMTools Settings → Appearance & Security** showing UI Theme, Icon Style dropdown, and **Apply to MECM Console** |
 | `tool-system-information.png` | `docs/tools/remote-tools.md` | **System Information** with an expanded multi-device item row and 11 left-rail tabs |
-| `tool-system-info-network.png` *(placeholder)* | `docs/tools/remote-tools.md` | **System Information → Network Tab** showing NIC configuration, VPN detection, and **Flush DNS** button |
 | `tool-remote-software-center.png` | `docs/tools/remote-tools.md` | **Remote Software Center** showing Applications or Compliance with expanded applicable devices |
 | `tool-remote-windows-security.png` | `docs/tools/remote-tools.md` | **Remote Windows Security** showing BitLocker, TPM, Firmware (2023 CA), or Defender tabs |
-| `tool-remote-support-launcher.png` *(placeholder)* | `docs/tools/remote-tools.md` | **Remote Support Launcher** showing Direct Connection & RDP Shadow cards alongside Active/Disconnected user sessions |
+| `tool-remote-support-launcher.png` | `docs/tools/remote-tools.md` | **Remote Support Launcher** showing Direct Connection & RDP Shadow cards alongside Active/Disconnected user sessions |
 | `tool-remote-event-viewer.png` | `docs/tools/remote-tools.md` | **Remote Event Viewer** showing the log tree, filter bar, paginated events, and General/XML detail pane |
 | `tool-remote-registry.png` | `docs/tools/remote-tools.md` | **Remote Registry Editor** browsing registry hives and values on a remote device |
-| `tool-remote-log-viewer.png` *(placeholder)* | `docs/tools/client-actions-and-tools.md` | **Remote Log Viewer** showing quick presets, Microsoft Learn log descriptions, warning/error highlighting, Live Tail, and CMTrace/OneTrace buttons |
-| `tool-pending-reboot.png` *(placeholder)* | `docs/tools/device-security-and-ad.md` | **Pending Reboot & Maintenance Windows** showing multi-device reboot signals and effective MECM Maintenance Windows |
+| `tool-remote-log-viewer.png` | `docs/tools/client-actions-and-tools.md` | **Remote Log Viewer** showing quick presets, Microsoft Learn log descriptions, warning/error highlighting, Live Tail, and CMTrace/OneTrace buttons |
 | `dashboard-ad-cleanup.png` | `docs/dashboards/ad-cleanup.md` | **Active Directory Cleanup Tool** dashboard with 3-slice pie chart and reconciliation table |
 | `dashboard-bitlocker.png` | `docs/dashboards/bitlocker-compliance.md` | **BitLocker Compliance** dashboard with Key Storage & Unified Compliance charts |
 | `dashboard-boundary-audit.png` | `docs/dashboards/boundary-audit.md` | **Boundary Groups & Content Location Audit** dashboard |

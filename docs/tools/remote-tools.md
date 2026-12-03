@@ -29,8 +29,6 @@ Inspect and manage 11 categories of live system data across one device, multiple
 - **Cached Tab Loads & Refresh:** Switching tabs caches results for snappy navigation; click **Refresh** to re-query live.
 - **Export to CSV:** Exports the current tab across all loaded devices.
 
-![System Information — Network Tab](../assets/images/tool-system-info-network.png)
-
 ---
 
 ## Remote Software Center (Multi-Device)

@@ -14,8 +14,6 @@
 | **Schedule Restart or Shutdown** | Supports **Restart** or **Shutdown**, **Immediate** or **Delayed/Scheduled** (countdown in **seconds** with quick presets `Now (0s)`, `1 min`, `5 min`, `15 min`, or exact date/time), **Force close apps**, optional **Skip if a user is logged on** (via WMI), and custom user notice via `shutdown.exe`. *(Prompts for confirmation when safety controls are enabled.)* |
 | **Cancel Pending Restart or Shutdown** | Aborts an active scheduled restart/shutdown (`shutdown.exe /a`) on targeted devices. |
 
-![Pending Reboot & Maintenance Windows](../assets/images/tool-pending-reboot.png)
-
 ---
 
 ## Security Tools
