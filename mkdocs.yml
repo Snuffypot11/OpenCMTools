@@ -70,10 +70,17 @@ nav:
       - Dashboards Overview: dashboards/index.md
       - Active Directory Cleanup: dashboards/ad-cleanup.md
       - BitLocker Compliance: dashboards/bitlocker-compliance.md
+      - Boundary Groups & Content Audit: dashboards/boundary-audit.md
+      - Client Health & Activity: dashboards/client-health.md
+      - Compliance Baselines: dashboards/compliance-baselines.md
       - Content Distribution Monitor: dashboards/content-distribution.md
+      - Deployment Status Monitor: dashboards/deployment-status.md
       - Hardware & Firmware Audit: dashboards/hardware-firmware-audit.md
       - LAPS Dashboard: dashboards/laps-dashboard.md
+      - MECM Site & Infrastructure Health: dashboards/site-health.md
+      - Microsoft 365 Apps (Office 365): dashboards/office365-apps.md
       - Software Updates Status: dashboards/software-updates.md
+      - Windows 11 Readiness & OS Servicing: dashboards/win11-readiness.md
   - Reference:
       - Architecture & Ports: reference/architecture.md
       - Troubleshooting: reference/troubleshooting.md
