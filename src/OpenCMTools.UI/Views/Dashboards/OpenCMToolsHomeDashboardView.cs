@@ -78,11 +78,35 @@ namespace OpenCMTools.UI.Views.Dashboards
                 "Open Dashboard",
                 () => LaunchAction(ToolActionKeys.DashboardBitLockerCompliance)));
             cards.Children.Add(CreateCard(
+                "DashBoundaryAudit",
+                "Boundary Groups and Content Location Audit",
+                "Audit Boundary Groups, detect overlapping or unassigned boundaries, and find uncovered ConfigMgr clients.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardBoundaryAudit)));
+            cards.Children.Add(CreateCard(
+                "DashClientHealth",
+                "Client Health and Activity",
+                "Track active, inactive, stale, and failing ccmeval clients, client version drift, and pending reboots.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardClientHealth)));
+            cards.Children.Add(CreateCard(
+                "DashComplianceBaselines",
+                "Compliance Baselines",
+                "Monitor Configuration Baseline compliance across collections, drill into failing rules, and re-evaluate.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardComplianceBaselines)));
+            cards.Children.Add(CreateCard(
                 "DashContentDist",
                 "Content Distribution Monitor",
                 "Monitor Distribution Points, inspect Content Status, and redistribute, validate, or remove content.",
                 "Open Dashboard",
                 () => LaunchAction(ToolActionKeys.DashboardContentDistribution)));
+            cards.Children.Add(CreateCard(
+                "DashDeploymentStatus",
+                "Deployment Status Monitor",
+                "Monitor Application, Package, and Task Sequence deployments, drill into failing devices, and decode errors.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardDeploymentStatus)));
             cards.Children.Add(CreateCard(
                 "DashHardwareAudit",
                 "Hardware and Firmware Audit",
@@ -96,11 +120,29 @@ namespace OpenCMTools.UI.Views.Dashboards
                 "Open Dashboard",
                 () => LaunchAction(ToolActionKeys.DashboardLaps)));
             cards.Children.Add(CreateCard(
+                "DashSiteHealth",
+                "MECM Site and Infrastructure Health",
+                "Monitor ConfigMgr site component health, site system disk storage free space, and WSUS/SUP sync status.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardSiteHealth)));
+            cards.Children.Add(CreateCard(
+                "DashOffice365",
+                "Microsoft 365 Apps (Office 365)",
+                "Audit M365 update channels, build currency, x64/x86 architecture, OfficeMgmtCOM state, and product suites.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardOffice365Apps)));
+            cards.Children.Add(CreateCard(
                 "DashSoftwareUpdates",
                 "Software Updates Deployment Status",
                 "Inspect collection update compliance, missing updates by category, Software Update Groups, and trigger remediation.",
                 "Open Dashboard",
                 () => LaunchAction(ToolActionKeys.DashboardSoftwareUpdates)));
+            cards.Children.Add(CreateCard(
+                "DashOsServicing",
+                "Windows 11 Readiness and OS Servicing",
+                "Audit Windows feature-update EOS lifecycle and Windows 11 hardware/appraiser readiness across collections.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardOsServicingReadiness)));
             cards.Children.Add(CreateCard(
                 "ToolSettings",
                 "OpenCMTools Settings",

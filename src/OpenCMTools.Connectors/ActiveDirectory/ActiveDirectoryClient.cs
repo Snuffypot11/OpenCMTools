@@ -340,7 +340,7 @@ namespace OpenCMTools.Connectors.ActiveDirectory
                 if (!string.IsNullOrWhiteSpace(winLapsRaw))
                 {
                     var winExp = ParseLargeIntegerFileTime(compEntry.Properties["msLAPS-PasswordExpirationTime"].Value);
-                    var (account, pwd) = ParseWindowsLapsJson(winLapsRaw!);
+                    var (account, pwd) = OpenCMTools.Core.Analytics.WindowsLapsBlobParser.ParseWindowsLapsJson(winLapsRaw!);
                     return new LapsPasswordResult
                     {
                         DeviceName = computerName,
@@ -353,14 +353,56 @@ namespace OpenCMTools.Connectors.ActiveDirectory
                 }
 
                 // 2. Check Windows LAPS encrypted password attribute (msLAPS-EncryptedPassword)
-                var winLapsEncryptedVal = compEntry.Properties["msLAPS-EncryptedPassword"].Value;
+                var encProp = compEntry.Properties["msLAPS-EncryptedPassword"];
+                byte[]? encBytes = encProp?.Value as byte[];
+                if (encBytes == null && encProp != null && encProp.Count > 0)
+                {
+                    encBytes = encProp[0] as byte[];
+                }
+
+                var winLapsEncryptedVal = encProp?.Value;
                 var hasEncryptedBlob =
-                    (winLapsEncryptedVal is byte[] encBytes && encBytes.Length > 0) ||
+                    (encBytes != null && encBytes.Length > 0) ||
                     (winLapsEncryptedVal is string encStr && !string.IsNullOrWhiteSpace(encStr)) ||
                     (winLapsEncryptedVal != null && !(winLapsEncryptedVal is byte[]) && !(winLapsEncryptedVal is string));
+
                 if (hasEncryptedBlob)
                 {
                     var winExp = ParseLargeIntegerFileTime(compEntry.Properties["msLAPS-PasswordExpirationTime"].Value);
+
+                    if (encBytes != null && encBytes.Length > OpenCMTools.Core.Analytics.WindowsLapsBlobParser.EncryptedHeaderLength)
+                    {
+                        if (WindowsLapsDecryptor.TryDecrypt(encBytes, out var decryptedJson, out var decryptor, out var decryptErr))
+                        {
+                            var (account, pwd) = OpenCMTools.Core.Analytics.WindowsLapsBlobParser.ParseWindowsLapsJson(decryptedJson);
+                            return new LapsPasswordResult
+                            {
+                                DeviceName = computerName,
+                                DistinguishedName = dn,
+                                LapsType = "Windows LAPS (Encrypted)",
+                                AccountName = account,
+                                Password = pwd,
+                                IsEncrypted = true,
+                                ExpirationTime = winExp,
+                                ErrorMessage = string.IsNullOrWhiteSpace(decryptor)
+                                    ? "Decrypted via Windows DPAPI-NG"
+                                    : $"Decrypted via DPAPI-NG ({decryptor})"
+                            };
+                        }
+
+                        return new LapsPasswordResult
+                        {
+                            DeviceName = computerName,
+                            DistinguishedName = dn,
+                            LapsType = "Windows LAPS (Encrypted)",
+                            AccountName = "Encrypted",
+                            Password = string.Empty,
+                            IsEncrypted = true,
+                            ExpirationTime = winExp,
+                            ErrorMessage = decryptErr
+                        };
+                    }
+
                     return new LapsPasswordResult
                     {
                         DeviceName = computerName,
@@ -370,7 +412,7 @@ namespace OpenCMTools.Connectors.ActiveDirectory
                         Password = string.Empty,
                         IsEncrypted = true,
                         ExpirationTime = winExp,
-                        ErrorMessage = "Windows LAPS password is stored encrypted in AD (msLAPS-EncryptedPassword). OpenCMTools displays cleartext msLAPS-Password and Legacy LAPS directly; decrypt with Get-LapsADPassword or ADUC."
+                        ErrorMessage = "Windows LAPS encrypted blob could not be read as binary data from AD (msLAPS-EncryptedPassword)."
                     };
                 }
 
@@ -474,32 +516,6 @@ namespace OpenCMTools.Connectors.ActiveDirectory
             var result = searcher.FindOne()
                 ?? throw new InvalidOperationException($"AD Group '{groupNameOrDn}' was not found.");
             return result.GetDirectoryEntry();
-        }
-
-        private static (string Account, string Password) ParseWindowsLapsJson(string rawJson)
-        {
-            // Windows LAPS stores JSON like: {"n":"Administrator","t":"1d9...","p":"secret"}
-            string account = "Administrator";
-            string password = rawJson;
-            try
-            {
-                var pIdx = rawJson.IndexOf("\"p\":\"", StringComparison.Ordinal);
-                if (pIdx >= 0)
-                {
-                    var start = pIdx + 5;
-                    var end = rawJson.IndexOf('"', start);
-                    if (end > start) password = rawJson.Substring(start, end - start);
-                }
-                var nIdx = rawJson.IndexOf("\"n\":\"", StringComparison.Ordinal);
-                if (nIdx >= 0)
-                {
-                    var start = nIdx + 5;
-                    var end = rawJson.IndexOf('"', start);
-                    if (end > start) account = rawJson.Substring(start, end - start);
-                }
-            }
-            catch { }
-            return (account, password);
         }
 
         private static string GetPropString(SearchResult sr, string prop) =>

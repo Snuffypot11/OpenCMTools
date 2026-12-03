@@ -102,7 +102,27 @@ namespace OpenCMTools.Core.Models
         public string Name { get; set; } = string.Empty;
         public int MemberCount { get; set; }
         public string Comment { get; set; } = string.Empty;
+        public string LimitToCollectionId { get; set; } = string.Empty;
+        public string LimitToCollectionName { get; set; } = string.Empty;
+        public int ContainerNodeId { get; set; }
+        public string FolderPath { get; set; } = "Root";
         public override string ToString() => $"{Name} ({CollectionId})";
+    }
+
+    public sealed class SmsCollectionFolderNode
+    {
+        public int ContainerNodeId { get; set; }
+        public int ParentContainerNodeId { get; set; }
+        public string Name { get; set; } = "Root";
+        public string FullPath { get; set; } = "Root";
+        public List<SmsCollectionFolderNode> Children { get; set; } = new List<SmsCollectionFolderNode>();
+        public override string ToString() => Name;
+    }
+
+    public sealed class SmsCollectionTreeSnapshot
+    {
+        public SmsCollectionFolderNode RootFolder { get; set; } = new SmsCollectionFolderNode { ContainerNodeId = 0, ParentContainerNodeId = 0, Name = "Root", FullPath = "Root" };
+        public List<SmsCollectionSummary> Collections { get; set; } = new List<SmsCollectionSummary>();
     }
 
     public sealed class RemoteProcessInfo

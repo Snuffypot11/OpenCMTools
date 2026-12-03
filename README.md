@@ -46,27 +46,34 @@
    - **Remote Registry Editor** — Native remote registry explorer (`HKLM`, `HKU`, `HKCR`, `HKCC`) with path jump bar, value inspection, Set/Delete Value, and one-click `RemoteRegistry` service start.
    - **Running Processes** *(Multi-Device & Collection)*, **Connect to `C$`** *(single device)*, **Interactive PowerShell Prompt (WinRM)** *(single device)*, **Interactive Command Prompt** *(optional PsExec, single device)*, and **Manage Computer** *(single device)*.
 2. **Client Actions (12)** — Application Deployment Evaluation Cycle, Discovery Data Collection Cycle, File Collection Cycle, Hardware Inventory Cycle, Machine Policy Retrieval and Evaluation Cycle, Send Unsent State Messages, Software Inventory Cycle, Software Metering Usage Report Cycle, Software Updates Deployment Evaluation Cycle, Software Updates Scan Cycle, State Message Cache Cleanup, and Windows Installer Source List Update Cycle.
-3. **Client Tools (13)** — **Client Information** *(Multi-Device & Collection: Details, Components, Cache)*, Show Collections - Advanced *(with Maintenance Windows)*, Add Device(s) to Collection, Device Status Messages, Open Client Log File Folder, Open Client Installation Log File Folder, Refresh Updates Compliance State, Rerun Deployment, Restart SMS Agent Host Service, Run Client Check, Stop ConfigMgr Client Activities, Repair Client, and Uninstall SCCM Client.
+3. **Client Tools (13)** — **Client Information** *(Multi-Device & Collection: Details, Components, Cache)*, Show Collections - Advanced *(with Maintenance Windows)*, Add Device(s) to Collection *(MECM folder tree navigation + inline New Collection creation)*, Device Status Messages, Open Client Log File Folder, Open Client Installation Log File Folder, Refresh Updates Compliance State, Rerun Deployment, Restart SMS Agent Host Service, Run Client Check, Stop ConfigMgr Client Activities, Repair Client, and Uninstall SCCM Client.
 4. **Device and Power Tools (6)** — Ping System(s), Wake On LAN, Group Policy Update, Send Notification, Schedule Restart or Shutdown *(immediate or scheduled with custom notice)*, and Cancel Pending Restart or Shutdown.
-5. **Security Tools (5)** — View LAPS Password *(Legacy & Windows LAPS)*, View BitLocker Recovery Key *(AD & ConfigMgr)*, Windows Defender - Quick Scan, Full Scan, and Update Definitions.
+5. **Security Tools (5)** — View LAPS Password *(Legacy LAPS & Windows LAPS with native DPAPI-NG decryption for encrypted passwords)*, View BitLocker Recovery Key *(AD & ConfigMgr)*, Windows Defender - Quick Scan, Full Scan, and Update Definitions.
 6. **Active Directory and ConfigMgr (5)** — AD Security Groups, Enable/Disable/Delete Device(s) in Active Directory, and Delete Device(s) From ConfigMgr.
 - **OpenCMTools Settings** — PsExec path browser & validator, concurrency/timeout/fast-offline settings, Light/Dark/System theme, **Icon Style** (`Fluent Duotone` / `Crisp Monochrome Outline` with MECM Console sync), safety controls, and manual GitHub Releases update check.
 
 ### Embedded Console Dashboards (*Assets and Compliance → Overview → OpenCMTools*)
-All 6 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app):
+All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app):
 
 1. **Active Directory Cleanup Tool** — Compares AD OUs against ConfigMgr Collections with interactive pie chart (`ConfigMgr`, `Both`, `Active Directory`), 15-column grid, cleanup actions, error drawer, and CSV export.
 2. **BitLocker Compliance** — Audits on-premises BitLocker recovery key storage in AD & ConfigMgr alongside encryption and compliance status with two interactive pie charts, OU/Collection toggle, error drawer, and CSV export.
-3. **Content Distribution Monitor** — Interactive Distribution Point stacked bar chart, DP properties inspector, content grid, **Content Status** dialog, **Redistribute**, **Validate**, **Remove from DP**, and bulk **Redistribute Failed Content Transfers**.
-4. **Hardware and Firmware Audit** — Audits chassis, manufacturer, model, UEFI, Secure Boot, TPM, BIOS, and OS versions across collections with customizable **Select Charts** picker, **Nested Filtering**, error drawer, and CSV export.
-5. **LAPS Dashboard** — Audits both Legacy Microsoft LAPS and Windows LAPS passwords & client install state with two interactive pie charts, 8-column grid, error drawer, and CSV export.
-6. **Software Updates Deployment Status** — Analyzes collection update compliance with deployed-only toggle, Software Update Group filter, age slider, 6 classification checkboxes, `Device Compliance Status` & `Missing Updates By Category` pie charts, remediation actions, and CSV export.
+3. **Boundary Groups and Content Location Audit** — Audits Boundary Groups, detects overlapping or unassigned boundaries (including IP range overlap detection), and identifies active clients outside configured boundaries.
+4. **Client Health and Activity** — Tracks active, inactive, obsolete, no-client, and stale endpoints, `ccmeval` Client Check health, client agent version drift against the site version, and pending reboot flags.
+5. **Compliance Baselines** — Audits Configuration Baseline compliance (`Compliant`, `Non-Compliant`, `Error`, `Unknown`) across collections, highlights failing Configuration Items/rules, and triggers remote re-evaluation.
+6. **Content Distribution Monitor** — Interactive Distribution Point stacked bar chart, DP properties inspector, content grid, **Content Status** dialog, **Redistribute**, **Validate**, **Remove from DP**, and bulk **Redistribute Failed Content Transfers**.
+7. **Deployment Status Monitor** — Monitors Application, Package, and Task Sequence deployments with interactive health/type charts, asset-level error drill-down (with hex error decoding and last Task Sequence step), and remediation actions.
+8. **Hardware and Firmware Audit** — Audits chassis, manufacturer, model, UEFI, Secure Boot, TPM, BIOS, and OS versions across collections with customizable **Select Charts** picker, **Nested Filtering**, error drawer, and CSV export.
+9. **LAPS Dashboard** — Audits both Legacy Microsoft LAPS and Windows LAPS passwords & client install state with two interactive pie charts, 8-column grid, error drawer, and CSV export.
+10. **MECM Site and Infrastructure Health** — Monitors ConfigMgr site component health, site system storage free space (with SQL Server auto-growth awareness), and Software Update Point (WSUS) synchronization status.
+11. **Microsoft 365 Apps (Office 365)** — Audits M365 update channels, build currency (using live MECM SUP updates, optional local JSON override, or channel peer comparison), `x64`/`x86` architecture, `OfficeMgmtCOM` management state, legacy MSI Office detection, and product suites with **Select Charts** and **Nested Filtering**.
+12. **Software Updates Deployment Status** — Analyzes collection update compliance with deployed-only toggle, Software Update Group filter, age slider, 6 classification checkboxes, `Device Compliance Status` & `Missing Updates By Category` pie charts, remediation actions, and CSV export.
+13. **Windows 11 Readiness and OS Servicing** — Audits Windows feature-update End-of-Servicing lifecycle (live MECM Lifecycle → optional local JSON override → built-in catalog with Win11 26H2 & offline Forward Build Detection) alongside Windows 11 upgrade readiness from `SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS`, TPM 2.0, Secure Boot, RAM, and disk space.
 
 ### Standalone Launcher (`OpenCMTools.App.exe`)
 
 ![OpenCMTools Standalone Launcher](docs/assets/images/standalone-launcher.png)
 
-Target manual devices or MECM Device Collections, search all 51 endpoint tools, launch any of the 6 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
+Target manual devices or MECM Device Collections, search all 51 endpoint tools, launch any of the 13 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
 
 ---
 

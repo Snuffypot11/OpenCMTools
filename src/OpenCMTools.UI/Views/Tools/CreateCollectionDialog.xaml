@@ -1,0 +1,30 @@
+<Window x:Class="OpenCMTools.UI.Views.Tools.CreateCollectionDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Create Device Collection"
+        Width="480" Height="320"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}">
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+      <Button x:Name="CreateButton" Content="Create" Width="90" Margin="0,0,8,0" Style="{DynamicResource PrimaryButton}" Click="Create_Click" IsDefault="True" />
+      <Button Content="Cancel" Width="90" Style="{DynamicResource StandardButton}" Click="Cancel_Click" IsCancel="True" />
+    </StackPanel>
+
+    <StackPanel>
+      <TextBlock Text="New Device Collection" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,10" />
+
+      <TextBlock Text="Collection Name:" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+      <TextBox x:Name="NameBox" Padding="6,4" Margin="0,0,0,10" />
+
+      <TextBlock Text="Limiting Collection:" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+      <ComboBox x:Name="LimitingCollectionCombo" Padding="6,4" Margin="0,0,0,10" />
+
+      <TextBlock Text="Comment (optional):" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+      <TextBox x:Name="CommentBox" Padding="6,4" Margin="0,0,0,10" />
+
+      <TextBlock x:Name="FolderInfoText" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+    </StackPanel>
+  </DockPanel>
+</Window>

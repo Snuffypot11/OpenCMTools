@@ -339,4 +339,90 @@ namespace OpenCMTools.ConsoleExtension
         public HardwareFirmwareAuditConsoleView() : base() { }
         protected override Type ControllerType { get { return typeof(HardwareFirmwareAuditController); } }
     }
+
+    // ---- Phase 3A Dashboards ----
+
+    public sealed class ClientHealthController : OpenCMToolsDashboardControllerBase
+    {
+        public ClientHealthController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardClientHealth; } }
+    }
+
+    public sealed class ClientHealthConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public ClientHealthConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(ClientHealthController); } }
+    }
+
+    public sealed class DeploymentStatusController : OpenCMToolsDashboardControllerBase
+    {
+        public DeploymentStatusController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardDeploymentStatus; } }
+    }
+
+    public sealed class DeploymentStatusConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public DeploymentStatusConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(DeploymentStatusController); } }
+    }
+
+    public sealed class ComplianceBaselinesController : OpenCMToolsDashboardControllerBase
+    {
+        public ComplianceBaselinesController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardComplianceBaselines; } }
+    }
+
+    public sealed class ComplianceBaselinesConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public ComplianceBaselinesConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(ComplianceBaselinesController); } }
+    }
+
+    public sealed class OsServicingReadinessController : OpenCMToolsDashboardControllerBase
+    {
+        public OsServicingReadinessController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardOsServicingReadiness; } }
+    }
+
+    public sealed class OsServicingReadinessConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public OsServicingReadinessConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(OsServicingReadinessController); } }
+    }
+
+    public sealed class BoundaryAuditController : OpenCMToolsDashboardControllerBase
+    {
+        public BoundaryAuditController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardBoundaryAudit; } }
+    }
+
+    public sealed class BoundaryAuditConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public BoundaryAuditConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(BoundaryAuditController); } }
+    }
+
+    public sealed class SiteHealthController : OpenCMToolsDashboardControllerBase
+    {
+        public SiteHealthController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardSiteHealth; } }
+    }
+
+    public sealed class SiteHealthConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public SiteHealthConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(SiteHealthController); } }
+    }
+
+    public sealed class Office365AppsController : OpenCMToolsDashboardControllerBase
+    {
+        public Office365AppsController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardOffice365Apps; } }
+    }
+
+    public sealed class Office365AppsConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public Office365AppsConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(Office365AppsController); } }
+    }
 }

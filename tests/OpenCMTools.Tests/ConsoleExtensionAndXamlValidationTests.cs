@@ -216,9 +216,9 @@ namespace OpenCMTools.Tests
             Assert.NotNull(doc.Root);
             Assert.Equal("OpenCMToolsRootNode", (string?)doc.Root!.Attribute("Id"));
 
-            // All 6 dashboard nodes must sit directly under OpenCMToolsRootNode with no extra "Endpoint Tools" layer
+            // All 13 dashboard nodes (6 Phase 1-2 + 7 Phase 3A) must sit directly under OpenCMToolsRootNode with no extra "Endpoint Tools" layer
             var directChildren = doc.Root.Element("ChildNodes")?.Elements("RootNodeDescription").ToList() ?? new System.Collections.Generic.List<XElement>();
-            Assert.Equal(6, directChildren.Count);
+            Assert.Equal(13, directChildren.Count);
             Assert.DoesNotContain(directChildren, e => string.Equals((string?)e.Attribute("Id"), "OpenCMToolsEndpointToolsNode", StringComparison.OrdinalIgnoreCase));
             Assert.All(directChildren, child =>
             {

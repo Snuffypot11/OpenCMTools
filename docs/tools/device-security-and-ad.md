@@ -25,8 +25,8 @@ Queries Active Directory natively via `System.DirectoryServices` (zero RSAT Powe
 
 Features masked password display with **Reveal Passwords**, one-click **Copy Selected Password**, and automatic clipboard clearing after your configured delay (default **30 seconds**).
 
-!!! note "Windows LAPS Encryption"
-    If your domain uses Windows LAPS with AD password encryption enabled (`msLAPS-EncryptedPassword`), the viewer detects the encrypted attribute, displays **`Windows LAPS (Encrypted)`** and **`Encrypted`** (instead of `None`), and shows the expiration timestamp. Cleartext `msLAPS-Password` (when `ADPasswordEncryptionEnabled = 0`) and Legacy LAPS `ms-Mcs-AdmPwd` are displayed directly.
+!!! note "Native Windows LAPS Encryption Decryption (DPAPI-NG)"
+    If your domain uses Windows LAPS with AD password encryption enabled (`msLAPS-EncryptedPassword`), OpenCMTools **natively decrypts** the password using Windows' built-in CNG DPAPI-NG API (`ncrypt.dll` / `NCryptUnprotectSecret`) under your signed-in Kerberos/AD credentials via KDS — zero PowerShell or ADUC required. Authorized admins can reveal and copy encrypted passwords directly (with automatic clipboard clearing); unauthorized accounts see **`Encrypted (Access Denied)`** along with the authorized decryptor group/SID.
 
 ### View BitLocker Recovery Key *(AD & ConfigMgr)*
 Reconciles and displays BitLocker recovery keys from **both** on-premises sources simultaneously:

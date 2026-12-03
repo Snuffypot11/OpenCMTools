@@ -20,7 +20,7 @@ Track local administrator password management coverage across **both Legacy Micr
 
 Right-click any device row to:
 
-- **View LAPS Password** (masked reveal + copy with automatic clipboard clear; detects encrypted Windows LAPS)
+- **View LAPS Password** (masked reveal + copy with automatic clipboard clear; natively decrypts encrypted Windows LAPS `msLAPS-EncryptedPassword` via Windows DPAPI-NG when authorized)
 - **Open System Information**
 
 Click **Export to CSV** in the bottom bar to save the report.

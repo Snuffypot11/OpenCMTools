@@ -248,6 +248,7 @@ namespace OpenCMTools.UI.Controls
                 Fill = fill,
                 Stroke = Brushes.White,
                 StrokeThickness = isSelected ? 2.5 : 1.5,
+                StrokeLineJoin = PenLineJoin.Round,
                 Cursor = Cursors.Hand
             };
         }

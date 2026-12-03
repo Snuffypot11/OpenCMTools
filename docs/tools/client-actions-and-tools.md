@@ -41,7 +41,7 @@ Queries the SMS Provider to display:
 - All **Maintenance Windows** effective for the device (`Collection`, `Window Name`, `Type` [`All Deployments`, `Software Updates`, `Task Sequences`], `Enabled`, `Duration (min)`, `Description`).
 
 ### Collection and Status Message Tools
-- **Add Device(s) to Collection:** Search ConfigMgr Device Collections and add direct membership rules (`SMS_Collection.AddMembershipRule`) for all targeted devices.
+- **Add Device(s) to Collection:** Navigate your ConfigMgr Device Collection folder structure (`SMS_ObjectContainerNode` / `SMS_ObjectContainerItem`), search across the selected folder or all folders, create a **New Collection...** directly inside any folder (with Limiting Collection selection), and add direct membership rules (`SMS_Collection.AddMembershipRule`) for all targeted devices.
 - **Device Status Messages:** Queries `SMS_StatusMessage` from the SMS Provider for targeted device(s) with time range (`Last 24 Hours`, `Last 7 Days`, `Last 30 Days`), severity (`All Severities`, `Error`, `Warning`, `Informational`), and keyword search (matching component, description, and message ID), plus CSV export.
 
 ### Client Remediation & Operations

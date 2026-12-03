@@ -60,7 +60,7 @@ namespace OpenCMTools.Core.Models
         public const string DeviceStatusMessages = "Tool.DeviceStatusMessages";
         public const string OpenSettings = "Tool.Settings";
 
-        // Dashboards (Phase 1 + Phase 2)
+        // Dashboards (Phase 1 + Phase 2 + Phase 3A)
         public const string DashboardHome = "Dashboard.Home";
         public const string DashboardAdCleanup = "Dashboard.AdCleanup";
         public const string DashboardLaps = "Dashboard.Laps";
@@ -68,6 +68,13 @@ namespace OpenCMTools.Core.Models
         public const string DashboardBitLockerCompliance = "Dashboard.BitLockerCompliance";
         public const string DashboardContentDistribution = "Dashboard.ContentDistribution";
         public const string DashboardHardwareFirmwareAudit = "Dashboard.HardwareFirmwareAudit";
+        public const string DashboardClientHealth = "Dashboard.ClientHealth";
+        public const string DashboardDeploymentStatus = "Dashboard.DeploymentStatus";
+        public const string DashboardComplianceBaselines = "Dashboard.ComplianceBaselines";
+        public const string DashboardOsServicingReadiness = "Dashboard.OsServicingReadiness";
+        public const string DashboardBoundaryAudit = "Dashboard.BoundaryAudit";
+        public const string DashboardSiteHealth = "Dashboard.SiteHealth";
+        public const string DashboardOffice365Apps = "Dashboard.Office365Apps";
 
         private static readonly Dictionary<string, string> DisplayNameToKey = BuildDisplayNameMap();
 

@@ -1,0 +1,101 @@
+<UserControl x:Class="OpenCMTools.UI.Views.Dashboards.DeploymentStatusDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:OpenCMTools.UI.Controls"
+             Background="{DynamicResource AppBackgroundBrush}">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="235" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="RefreshButton" Content="Refresh" Width="90" Style="{DynamicResource PrimaryButton}" Click="Refresh_Click" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="Deployment Status Monitor"
+                   FontSize="24"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   VerticalAlignment="Center" />
+        <Button x:Name="PopOutButton"
+                Content="↗"
+                ToolTip="Open in separate window"
+                Margin="10,0,0,0"
+                Padding="7,2"
+                Style="{DynamicResource StandardButton}"
+                Click="PopOut_Click" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- 2 Interactive Charts -->
+    <Grid Grid.Row="1" Margin="0,0,0,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Padding="8">
+        <controls:InteractivePieChart x:Name="HealthChart" ChartTitle="Deployment Health" SliceClicked="HealthChart_SliceClicked" />
+      </Border>
+      <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Padding="8">
+        <controls:InteractivePieChart x:Name="TypeChart" ChartTitle="Deployment Type" SliceClicked="TypeChart_SliceClicked" />
+      </Border>
+    </Grid>
+
+    <!-- Filter Strip -->
+    <DockPanel Grid.Row="2" Margin="0,0,0,8">
+      <Button x:Name="ClearFiltersButton" DockPanel.Dock="Right" Content="Clear Filters" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <ComboBox x:Name="TypeFilterCombo" Width="130" Margin="0,0,12,0" SelectionChanged="Filter_Changed">
+          <ComboBoxItem Content="All" IsSelected="True" />
+          <ComboBoxItem Content="Application" />
+          <ComboBoxItem Content="Task Sequence" />
+          <ComboBoxItem Content="Package" />
+        </ComboBox>
+        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <TextBox x:Name="SearchBox" Width="240" Padding="5,3" TextChanged="SearchBox_TextChanged" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Deployments Grid -->
+    <DataGrid x:Name="DeploymentsGrid" Grid.Row="3" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="0,0,0,8" MouseDoubleClick="DeploymentsGrid_DoubleClick">
+      <DataGrid.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="View Asset Details &amp; Errors" Click="InspectAssets_Click" />
+          <Separator />
+          <MenuItem Header="Trigger Machine Policy on Target Collection" Click="TargetCollectionPolicy_Click" />
+          <MenuItem Header="Trigger App Deployment Eval on Target Collection" Click="TargetCollectionAppEval_Click" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Software / Deployment" Binding="{Binding SoftwareName}" Width="220" />
+        <DataGridTextColumn Header="Type" Binding="{Binding DeploymentTypeLabel}" Width="105" />
+        <DataGridTextColumn Header="Collection" Binding="{Binding CollectionName}" Width="175" />
+        <DataGridTextColumn Header="Intent" Binding="{Binding IntentLabel}" Width="80" />
+        <DataGridTextColumn Header="Targeted" Binding="{Binding TargetedCount}" Width="75" />
+        <DataGridTextColumn Header="Success" Binding="{Binding SuccessCount}" Width="70" />
+        <DataGridTextColumn Header="In Progress" Binding="{Binding InProgressCount}" Width="85" />
+        <DataGridTextColumn Header="Errors" Binding="{Binding ErrorCount}" Width="65" />
+        <DataGridTextColumn Header="Req. Not Met" Binding="{Binding RequirementsNotMetCount}" Width="90" />
+        <DataGridTextColumn Header="Unknown" Binding="{Binding UnknownCount}" Width="75" />
+        <DataGridTextColumn Header="Compliance %" Binding="{Binding CompliancePercent, StringFormat={}{0:0.0}%}" Width="95" />
+        <DataGridTextColumn Header="Deployment ID" Binding="{Binding DeploymentId}" Width="115" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <DockPanel Grid.Row="4">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+        <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      </StackPanel>
+      <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -15,7 +15,7 @@ namespace OpenCMTools.Connectors.SmsProvider
     /// Connects to the MECM SMS Provider (\\Server\root\SMS\site_XXX) using standard WMI/WQL
     /// without requiring Microsoft ConfigMgr Console SDK binaries.
     /// </summary>
-    public sealed class SmsProviderClient : ISmsProviderClient
+    public sealed partial class SmsProviderClient : ISmsProviderClient
     {
         private readonly WmiClient _wmi;
 
