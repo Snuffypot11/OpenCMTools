@@ -359,5 +359,39 @@ namespace OpenCMTools.Tests
             var depDashXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards", "DeploymentStatusDashboardView.xaml"));
             Assert.DoesNotContain("Content=\"Inspect Assets\"", depDashXaml);
         }
+
+        [Fact]
+        public void WindowsLapsBlobParser_StripsHeaderDecodesUtf16AndParsesEscapedPasswords()
+        {
+            // 16-byte header: 8 bytes timestamp + 4 bytes length (5) + 4 bytes flags + 5 payload bytes + 2 trailing pad bytes
+            var blob = new byte[16 + 5 + 2];
+            BitConverter.GetBytes((uint)5).CopyTo(blob, 8);
+            blob[16] = 0xAA;
+            blob[17] = 0xBB;
+            blob[18] = 0xCC;
+            blob[19] = 0xDD;
+            blob[20] = 0xEE;
+            blob[21] = 0x99;
+
+            var payload = WindowsLapsBlobParser.ExtractDpapiNgPayload(blob);
+            Assert.Equal(new byte[] { 0xAA, 0xBB, 0xCC, 0xDD, 0xEE }, payload);
+            Assert.Empty(WindowsLapsBlobParser.ExtractDpapiNgPayload(new byte[16]));
+
+            // Standard Windows LAPS UTF-16LE null-terminated JSON with escaped quote & backslash in password
+            var json = "{\"n\":\"LocalAdmin\",\"t\":\"1d8161b41c41cde\",\"p\":\"P@ss\\\"w0rd\\\\123!\"}";
+            var utf16Bytes = System.Text.Encoding.Unicode.GetBytes(json + "\0");
+            var decoded = WindowsLapsBlobParser.DecodePlaintextBytes(utf16Bytes);
+            Assert.Equal(json, decoded);
+
+            var (account, password) = WindowsLapsBlobParser.ParseWindowsLapsJson(decoded);
+            Assert.Equal("LocalAdmin", account);
+            Assert.Equal("P@ss\"w0rd\\123!", password);
+
+            // UTF-8 fallback
+            var utf8Bytes = System.Text.Encoding.UTF8.GetBytes("{\"n\":\"Administrator\",\"p\":\"Simple#99\"}");
+            var (acct2, pwd2) = WindowsLapsBlobParser.ParseWindowsLapsJson(WindowsLapsBlobParser.DecodePlaintextBytes(utf8Bytes));
+            Assert.Equal("Administrator", acct2);
+            Assert.Equal("Simple#99", pwd2);
+        }
     }
 }

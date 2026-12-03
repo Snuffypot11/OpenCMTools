@@ -74,12 +74,13 @@ namespace OpenCMTools.UI.Views.Tools
 
         private void RefreshMasking()
         {
+            var selectedDevice = (LapsGrid.SelectedItem as LapsRowView)?.DeviceName;
             bool reveal = RevealCheck.IsChecked == true;
             foreach (var r in _rows)
             {
-                if (r.IsEncrypted)
+                if (r.IsEncrypted && string.IsNullOrEmpty(r.RawPassword))
                 {
-                    r.DisplayPassword = "Encrypted";
+                    r.DisplayPassword = "Encrypted (Access Denied)";
                 }
                 else
                 {
@@ -90,6 +91,13 @@ namespace OpenCMTools.UI.Views.Tools
             }
             LapsGrid.ItemsSource = null;
             LapsGrid.ItemsSource = _rows;
+            if (_rows.Count > 0)
+            {
+                var match = !string.IsNullOrEmpty(selectedDevice)
+                    ? _rows.Find(x => string.Equals(x.DeviceName, selectedDevice, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                LapsGrid.SelectedItem = match ?? _rows[0];
+            }
         }
 
         private async void CopyPassword_Click(object sender, RoutedEventArgs e)
@@ -97,6 +105,11 @@ namespace OpenCMTools.UI.Views.Tools
             if (!(LapsGrid.SelectedItem is LapsRowView row) || string.IsNullOrEmpty(row.RawPassword)) return;
             var copied = row.RawPassword;
             Clipboard.SetText(copied);
+
+            CopyPasswordButton.Content = _settings.AutoClearClipboardSecrets
+                ? $"Copied (clears in {_settings.ClipboardClearSeconds}s)"
+                : "Copied!";
+            _ = ResetCopyButtonLabelAsync();
 
             if (_settings.AutoClearClipboardSecrets)
             {
@@ -110,6 +123,12 @@ namespace OpenCMTools.UI.Views.Tools
                 }
                 catch { }
             }
+        }
+
+        private async Task ResetCopyButtonLabelAsync()
+        {
+            await Task.Delay(2500);
+            CopyPasswordButton.Content = "Copy Selected Password";
         }
     }
 }

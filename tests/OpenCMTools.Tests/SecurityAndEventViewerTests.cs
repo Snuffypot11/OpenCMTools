@@ -385,10 +385,11 @@ namespace OpenCMTools.Tests
             var adClientText = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.Connectors", "ActiveDirectory", "ActiveDirectoryClient.cs"));
             Assert.Contains("msLAPS-EncryptedPassword", adClientText);
             Assert.Contains("Windows LAPS (Encrypted)", adClientText);
+            Assert.Contains("WindowsLapsDecryptor.TryDecrypt", adClientText);
 
             var lapsWindowText = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "LapsPasswordWindow.xaml.cs"));
-            Assert.Contains("if (r.IsEncrypted)", lapsWindowText);
-            Assert.Contains("r.DisplayPassword = \"Encrypted\";", lapsWindowText);
+            Assert.Contains("if (r.IsEncrypted && string.IsNullOrEmpty(r.RawPassword))", lapsWindowText);
+            Assert.Contains("r.DisplayPassword = \"Encrypted (Access Denied)\";", lapsWindowText);
         }
 
         [Fact]
