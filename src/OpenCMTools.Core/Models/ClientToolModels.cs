@@ -86,14 +86,18 @@ namespace OpenCMTools.Core.Models
 
     public sealed class MaintenanceWindowInfo
     {
+        public string ServiceWindowId { get; set; } = string.Empty;
         public string CollectionId { get; set; } = string.Empty;
         public string CollectionName { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string ServiceWindowType { get; set; } = string.Empty;
+        public string Recurrence { get; set; } = string.Empty;
         public bool IsEnabled { get; set; }
         public DateTime? StartTime { get; set; }
+        public DateTime? EndTime { get; set; }
         public int DurationMinutes { get; set; }
+        public string Source { get; set; } = "MECM";
     }
 
     public sealed class SmsCollectionSummary

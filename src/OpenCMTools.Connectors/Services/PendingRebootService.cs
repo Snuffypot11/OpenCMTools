@@ -118,6 +118,49 @@ namespace OpenCMTools.Connectors.Services
                 // Optional if ConfigMgr client is not installed or ClientSDK unavailable
             }
 
+            // 4b. Query live client-evaluated Maintenance Windows (root\ccm\ClientSDK:CCM_ServiceWindow)
+            // Enriches SMS Provider definitions with exact active/next StartTime & EndTime for recurring schedules,
+            // and provides fallback visibility if SMS Provider is unavailable or RBAC restricts SMS_CollectionSettings.
+            var clientWindows = new List<MaintenanceWindowInfo>();
+            try
+            {
+                var swRows = await _wmi.QueryAsync(
+                    host,
+                    @"root\ccm\ClientSDK",
+                    "SELECT ID, StartTime, EndTime, Duration, Type FROM CCM_ServiceWindow",
+                    ct: ct).ConfigureAwait(false);
+
+                foreach (var sw in swRows)
+                {
+                    var id = WmiClient.GetString(sw, "ID");
+                    var start = WmiClient.GetDmtfDateTime(sw, "StartTime");
+                    var end = WmiClient.GetDmtfDateTime(sw, "EndTime");
+                    // CCM_ServiceWindow.Duration is in seconds (whereas SMS_ServiceWindow.Duration is in minutes)
+                    int durationSec = WmiClient.GetInt32(sw, "Duration");
+                    int durationMin = durationSec > 0
+                        ? (int)Math.Round(durationSec / 60.0)
+                        : (start.HasValue && end.HasValue ? Math.Max(0, (int)Math.Round((end.Value - start.Value).TotalMinutes)) : 0);
+                    int typeCode = WmiClient.GetInt32(sw, "Type", 1);
+
+                    clientWindows.Add(new MaintenanceWindowInfo
+                    {
+                        ServiceWindowId = id,
+                        CollectionName = "Client Policy (Local WMI)",
+                        Name = $"Maintenance Window ({MapClientServiceWindowType(typeCode)})",
+                        ServiceWindowType = MapClientServiceWindowType(typeCode),
+                        IsEnabled = true,
+                        StartTime = start,
+                        EndTime = end,
+                        DurationMinutes = durationMin,
+                        Source = "Client WMI"
+                    });
+                }
+            }
+            catch
+            {
+                // Optional if ConfigMgr client or ClientSDK is unavailable
+            }
+
             // 5. Inspect Remote Registry reboot indicators (CBS, Windows Update, PendingFileRenameOperations, ComputerName)
             await Task.Run(() =>
             {
@@ -174,8 +217,20 @@ namespace OpenCMTools.Connectors.Services
                 }
             }, ct).ConfigureAwait(false);
 
-            PendingRebootAnalyzer.FinalizeRow(row, maintenanceWindows);
+            var effectiveWindows = PendingRebootAnalyzer.MergeClientServiceWindows(maintenanceWindows, clientWindows);
+            PendingRebootAnalyzer.FinalizeRow(row, effectiveWindows);
             return row;
         }
+
+        private static string MapClientServiceWindowType(int type) => type switch
+        {
+            1 => "All Deployments",
+            2 => "Programs",
+            3 => "Reboot Required",
+            4 => "Software Updates",
+            5 => "Task Sequences",
+            6 => "Correlated / All",
+            _ => $"Type {type}"
+        };
     }
 }

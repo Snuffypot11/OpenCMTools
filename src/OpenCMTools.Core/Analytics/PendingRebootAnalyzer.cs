@@ -70,6 +70,105 @@ namespace OpenCMTools.Core.Analytics
             SummarizeMaintenanceWindows(row, maintenanceWindows, now);
         }
 
+        /// <summary>
+        /// Combines SMS Provider Maintenance Windows (rich collection/window names &amp; enabled state) with
+        /// client-evaluated CCM_ServiceWindow occurrences (exact active/next StartTime &amp; EndTime for recurring schedules,
+        /// plus fallback visibility if SMS Provider is unavailable or RBAC-restricted on SMS_CollectionSettings).
+        /// </summary>
+        public static List<MaintenanceWindowInfo> MergeClientServiceWindows(
+            IReadOnlyList<MaintenanceWindowInfo>? smsWindows,
+            IReadOnlyList<MaintenanceWindowInfo>? clientWindows,
+            DateTime? nowUtcOrLocal = null)
+        {
+            var now = nowUtcOrLocal ?? DateTime.Now;
+            var merged = new List<MaintenanceWindowInfo>();
+            var smsById = new Dictionary<string, MaintenanceWindowInfo>(StringComparer.OrdinalIgnoreCase);
+
+            if (smsWindows != null)
+            {
+                foreach (var sw in smsWindows)
+                {
+                    var copy = new MaintenanceWindowInfo
+                    {
+                        ServiceWindowId = sw.ServiceWindowId,
+                        CollectionId = sw.CollectionId,
+                        CollectionName = sw.CollectionName,
+                        Name = sw.Name,
+                        Description = sw.Description,
+                        ServiceWindowType = sw.ServiceWindowType,
+                        Recurrence = sw.Recurrence,
+                        IsEnabled = sw.IsEnabled,
+                        StartTime = sw.StartTime,
+                        EndTime = sw.EndTime,
+                        DurationMinutes = sw.DurationMinutes,
+                        Source = sw.Source
+                    };
+                    merged.Add(copy);
+                    var key = NormalizeWindowGuid(copy.ServiceWindowId);
+                    if (!string.IsNullOrEmpty(key) && !smsById.ContainsKey(key))
+                    {
+                        smsById[key] = copy;
+                    }
+                }
+            }
+
+            if (clientWindows == null || clientWindows.Count == 0)
+            {
+                return merged;
+            }
+
+            // Pick best (active or soonest upcoming) occurrence per client window ID
+            foreach (var group in clientWindows.GroupBy(w => NormalizeWindowGuid(w.ServiceWindowId), StringComparer.OrdinalIgnoreCase))
+            {
+                var best = SelectBestOccurrence(group.ToList(), now);
+                if (best == null) continue;
+
+                if (!string.IsNullOrEmpty(group.Key) && smsById.TryGetValue(group.Key, out var existing))
+                {
+                    // Enrich SMS Provider definition with client's exact evaluated active/next occurrence
+                    if (best.StartTime.HasValue) existing.StartTime = best.StartTime;
+                    if (best.EndTime.HasValue) existing.EndTime = best.EndTime;
+                    if (existing.DurationMinutes <= 0 && best.DurationMinutes > 0) existing.DurationMinutes = best.DurationMinutes;
+                }
+                else
+                {
+                    merged.Add(best);
+                }
+            }
+
+            return merged;
+        }
+
+        private static string NormalizeWindowGuid(string? id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return string.Empty;
+            return id!.Trim().Trim('{', '}').ToUpperInvariant();
+        }
+
+        private static MaintenanceWindowInfo? SelectBestOccurrence(List<MaintenanceWindowInfo> occurrences, DateTime now)
+        {
+            MaintenanceWindowInfo? active = null;
+            MaintenanceWindowInfo? next = null;
+
+            foreach (var occ in occurrences)
+            {
+                if (!occ.StartTime.HasValue) continue;
+                var start = occ.StartTime.Value;
+                var end = occ.EndTime ?? start.AddMinutes(Math.Max(0, occ.DurationMinutes));
+                if (start <= now && end >= now)
+                {
+                    active = occ;
+                    break;
+                }
+                if (start > now && (next == null || start < next.StartTime!.Value))
+                {
+                    next = occ;
+                }
+            }
+
+            return active ?? next ?? occurrences.FirstOrDefault();
+        }
+
         private static void SummarizeMaintenanceWindows(
             PendingRebootInspectionRow row,
             IReadOnlyList<MaintenanceWindowInfo>? windows,
@@ -102,7 +201,7 @@ namespace OpenCMTools.Core.Analytics
                 if (w.StartTime.HasValue)
                 {
                     var start = w.StartTime.Value;
-                    var end = start.AddMinutes(Math.Max(0, w.DurationMinutes));
+                    var end = w.EndTime ?? start.AddMinutes(Math.Max(0, w.DurationMinutes));
                     if (start <= now && end >= now)
                     {
                         active = w;
@@ -127,11 +226,15 @@ namespace OpenCMTools.Core.Analytics
             else
             {
                 var first = enabled[0];
-                row.NextMaintenanceWindow = $"{first.Name} ({first.DurationMinutes}m, {first.ServiceWindowType})";
+                var recur = string.IsNullOrWhiteSpace(first.Recurrence) ? string.Empty : $"{first.Recurrence}, ";
+                row.NextMaintenanceWindow = $"{first.Name} ({recur}{first.DurationMinutes}m, {first.ServiceWindowType})";
             }
 
             row.MaintenanceWindowDetails = string.Join("; ", enabled.Select(w =>
-                $"{w.Name} [{w.CollectionName}, {w.ServiceWindowType}, {w.DurationMinutes}m]"));
+            {
+                var recur = string.IsNullOrWhiteSpace(w.Recurrence) ? string.Empty : $", {w.Recurrence}";
+                return $"{w.Name} [{w.CollectionName}, {w.ServiceWindowType}{recur}, {w.DurationMinutes}m]";
+            }));
         }
     }
 }

@@ -299,5 +299,67 @@ namespace OpenCMTools.Tests
                     $"Duotone and Outline icons for {t.Icon} must differ.");
             }
         }
+
+        [Fact]
+        public void MaintenanceWindows_MaterializesLazyCollectionSettings_AndMergesClientServiceWindows()
+        {
+            var root = FindRepoRoot();
+            var smsClientCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.Connectors", "SmsProvider", "SmsProviderClient.cs"));
+
+            // Regression check: ServiceWindows on SMS_CollectionSettings is a WMI lazy property — must call .Get()!
+            Assert.Contains("settingsObj.Get();", smsClientCs);
+            Assert.DoesNotContain("SELECT ServiceWindows FROM SMS_CollectionSettings", smsClientCs);
+
+            var now = new DateTime(2026, 12, 3, 10, 0, 0);
+            var smsWindows = new[]
+            {
+                new MaintenanceWindowInfo
+                {
+                    ServiceWindowId = "11111111-2222-3333-4444-555555555555",
+                    CollectionId = "PRD00010",
+                    CollectionName = "All Workstations",
+                    Name = "Monthly Patching Window",
+                    ServiceWindowType = "Software Updates",
+                    Recurrence = "Monthly",
+                    IsEnabled = true,
+                    // Original seed date in the past (recurring window created 2 years ago)
+                    StartTime = new DateTime(2024, 1, 10, 2, 0, 0),
+                    DurationMinutes = 240
+                }
+            };
+
+            var clientWindows = new[]
+            {
+                new MaintenanceWindowInfo
+                {
+                    ServiceWindowId = "{11111111-2222-3333-4444-555555555555}",
+                    CollectionName = "Client Policy (Local WMI)",
+                    Name = "Maintenance Window (Software Updates)",
+                    ServiceWindowType = "Software Updates",
+                    IsEnabled = true,
+                    StartTime = new DateTime(2026, 12, 9, 2, 0, 0),
+                    EndTime = new DateTime(2026, 12, 9, 6, 0, 0),
+                    DurationMinutes = 240,
+                    Source = "Client WMI"
+                }
+            };
+
+            var merged = PendingRebootAnalyzer.MergeClientServiceWindows(smsWindows, clientWindows, now);
+            Assert.Single(merged);
+            Assert.Equal("All Workstations", merged[0].CollectionName);
+            Assert.Equal("Monthly Patching Window", merged[0].Name);
+            Assert.Equal(new DateTime(2026, 12, 9, 2, 0, 0), merged[0].StartTime);
+
+            var row = new PendingRebootInspectionRow { DeviceName = "WKSTN-01", IsReachable = true };
+            PendingRebootAnalyzer.FinalizeRow(row, merged, now);
+            Assert.Equal(1, row.MaintenanceWindowCount);
+            Assert.Contains("2026-12-09 02:00", row.NextMaintenanceWindow);
+            Assert.Contains("Monthly Patching Window", row.NextMaintenanceWindow);
+
+            // Fallback when SMS Provider returns empty (e.g. RBAC restricted) — client window still appears
+            var fallback = PendingRebootAnalyzer.MergeClientServiceWindows(Array.Empty<MaintenanceWindowInfo>(), clientWindows, now);
+            Assert.Single(fallback);
+            Assert.Equal("Client Policy (Local WMI)", fallback[0].CollectionName);
+        }
     }
 }
