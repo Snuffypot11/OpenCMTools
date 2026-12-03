@@ -344,6 +344,9 @@ namespace OpenCMTools.Tests
             Assert.Contains("SELECT * FROM SMS_AppDeploymentAssetDetails", smsPhase3);
             Assert.Contains("SELECT * FROM SMS_SUPSyncStatus", smsPhase3);
             Assert.Contains("WSUSServerName", smsPhase3);
+            Assert.Contains("SELECT * FROM SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS", smsPhase3);
+            Assert.DoesNotContain("Build01", smsPhase3);
+            Assert.Contains("Build, BuildExt FROM SMS_R_System", smsPhase3);
 
             var pieCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Controls", "InteractivePieChart.xaml.cs"));
             Assert.Contains("StrokeLineJoin = PenLineJoin.Round", pieCs);

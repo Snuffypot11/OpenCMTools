@@ -501,7 +501,7 @@ namespace OpenCMTools.Connectors.SmsProvider
             var sysRows = await _wmi.QueryAsync(
                 server,
                 ns,
-                "SELECT ResourceID, Name, DistinguishedName, OperatingSystemNameandVersion, Build01 FROM SMS_R_System",
+                "SELECT ResourceID, Name, DistinguishedName, OperatingSystemNameandVersion, Build, BuildExt FROM SMS_R_System",
                 ct: ct).ConfigureAwait(false);
 
             var osMap = new Dictionary<string, (string Caption, string Version)>(StringComparer.OrdinalIgnoreCase);
@@ -594,16 +594,25 @@ namespace OpenCMTools.Connectors.SmsProvider
             }
             catch { }
 
-            var upgMap = new Dictionary<string, (string UpgExU, string RedReason)>(StringComparer.OrdinalIgnoreCase);
+            var upgMap = new Dictionary<string, (string UpgExU, string Reason, DateTime? Timestamp)>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                var rows = await _wmi.QueryAsync(server, ns, "SELECT ResourceID, UpgExU, RedReason FROM SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS", ct: ct).ConfigureAwait(false);
+                // SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS exposes UpgExU, UpgExProp, Reason (not RedReason), Version, and TimeStamp.
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS", ct: ct).ConfigureAwait(false);
                 foreach (var r in rows)
                 {
                     var rid = WmiClient.GetString(r, "ResourceID");
-                    if (!string.IsNullOrEmpty(rid))
+                    if (string.IsNullOrEmpty(rid)) continue;
+
+                    var upgEx = FirstNonEmpty(r, "UpgExU", "UpgExProp");
+                    var reason = FirstNonEmpty(r, "Reason", "RedReason");
+                    var ts = WmiClient.GetDmtfDateTime(r, "TimeStamp");
+
+                    if (!upgMap.TryGetValue(rid, out var existing) ||
+                        (ts.HasValue && (!existing.Timestamp.HasValue || ts.Value >= existing.Timestamp.Value)) ||
+                        (string.IsNullOrWhiteSpace(existing.UpgExU) && !string.IsNullOrWhiteSpace(upgEx)))
                     {
-                        upgMap[rid] = (WmiClient.GetString(r, "UpgExU"), WmiClient.GetString(r, "RedReason"));
+                        upgMap[rid] = (upgEx, reason, ts);
                     }
                 }
             }
@@ -644,7 +653,7 @@ namespace OpenCMTools.Connectors.SmsProvider
                 upgMap.TryGetValue(rid, out var upg);
 
                 var osCaption = !string.IsNullOrWhiteSpace(os.Caption) ? os.Caption : WmiClient.GetString(r, "OperatingSystemNameandVersion");
-                var osBuild = !string.IsNullOrWhiteSpace(os.Version) ? os.Version : WmiClient.GetString(r, "Build01");
+                var osBuild = !string.IsNullOrWhiteSpace(os.Version) ? os.Version : FirstNonEmpty(r, "Build", "BuildExt");
                 DateTime? mecmEos = null;
                 if (!string.IsNullOrWhiteSpace(osCaption) && mecmLifecycleByProduct.TryGetValue(osCaption.Trim(), out var dt))
                 {
@@ -660,7 +669,7 @@ namespace OpenCMTools.Connectors.SmsProvider
                     OsBuild = osBuild,
                     EndOfServicingDate = mecmEos,
                     UpgExU = upg.UpgExU ?? string.Empty,
-                    RedReason = upg.RedReason ?? string.Empty,
+                    RedReason = upg.Reason ?? string.Empty,
                     TpmStatus = string.IsNullOrWhiteSpace(tpm) ? "Unknown" : tpm,
                     SecureBootStatus = string.IsNullOrWhiteSpace(fw.SecureBoot) ? "Unknown" : fw.SecureBoot,
                     FreeDiskGb = diskMap.TryGetValue(rid, out var diskGb) ? diskGb : (double?)null,

@@ -106,9 +106,11 @@
     </DataGrid>
 
     <DockPanel Grid.Row="4">
-      <Button Content="Export to CSV" DockPanel.Dock="Right" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
-      <Button Content="Add Filtered to Collection" DockPanel.Dock="Right" Margin="0,0,8,0" Style="{DynamicResource StandardButton}" Click="AddFilteredToCollection_Click" />
-      <TextBlock x:Name="FilterStatusText" DockPanel.Dock="Right" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+        <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button Content="Add Filtered to Collection" Margin="0,0,8,0" Style="{DynamicResource StandardButton}" Click="AddFilteredToCollection_Click" />
+        <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      </StackPanel>
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
     </DockPanel>
   </Grid>
