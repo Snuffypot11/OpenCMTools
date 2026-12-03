@@ -29,6 +29,8 @@ Inspect and manage 11 categories of live system data across one device, multiple
 - **Cached Tab Loads & Refresh:** Switching tabs caches results for snappy navigation; click **Refresh** to re-query live.
 - **Export to CSV:** Exports the current tab across all loaded devices.
 
+![System Information — Network Tab](../assets/images/tool-system-info-network.png)
+
 ---
 
 ## Remote Software Center (Multi-Device)
@@ -67,6 +69,8 @@ Audit and remediate endpoint security posture across one or many devices simulta
 ## Remote Support Launcher *(Single Device Only)*
 
 Unified helpdesk session inspector and quick support launcher built natively on Windows Terminal Services (`wtsapi32.dll`).
+
+![Remote Support Launcher](../assets/images/tool-remote-support-launcher.png)
 
 ### Session Inspection & Management
 - Lists all **Active** and **Disconnected** user sessions (`Session ID`, `User`, `State`, `Session Name`, `Client Name`, `Logon Time`, `Idle Time`).

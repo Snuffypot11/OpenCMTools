@@ -37,6 +37,8 @@ Opens a multi-tab ConfigMgr client inspector supporting single devices, multi-se
 ### Remote Log Viewer *(Single Device Only)*
 Built-in CMTrace-style remote SMB log inspector for `\\<device>\C$\Windows\CCM\Logs`, `\\<device>\C$\Windows\ccmsetup\Logs`, and `SMSTSLog` — zero external tools required:
 
+![Remote Log Viewer](../assets/images/tool-remote-log-viewer.png)
+
 - **Collapsible Log Picker & Microsoft Learn Log Descriptions:** Collapse or expand the left log file selector (`Hide Logs` / `Show Logs`) to maximize log reading width. Every discovered log (including rotated `-YYYYMMDD-HHMMSS.log` archives and user-scoped `SCClient_*` / `SCNotify_*` logs) displays its official category and clear plain-English description when selected or checked.
 - **Quick Troubleshooting Presets & Multi-Log Merge:** Single-click checkboxes to select multiple logs and merge them chronologically, or click a built-in preset (**App Install**, **Updates**, **Client Health**, **Content / DP**, **Compliance**, **Client Setup**, **OSD / TS**).
 - **CMTrace Parsing & Severity Highlighting:** Parses multi-line `<![LOG[...]LOG]!>` entries (with plain-text fallback for `client.msi.log` / `WindowsUpdate.log`), highlighting **Warnings** in amber and **Errors** in red.
