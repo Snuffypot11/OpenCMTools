@@ -16,7 +16,7 @@ Inspect and manage 11 categories of live system data across one device, multiple
 | **Operating Systems** | `Win32_OperatingSystem`, `Win32_ComputerSystem` | Side-by-side comparison across devices (OS caption, version, build, architecture, install date, last boot, logged-on user) |
 | **Hardware** | `Win32_ComputerSystem`, `Win32_BIOS`, `Win32_Processor`, `Win32_OperatingSystem`, TPM | Manufacturer, model, serial number, BIOS, CPU, RAM (GB), TPM |
 | **Disks** | `Win32_LogicalDisk` | Drive letter, label, filesystem, total size, free space, % free |
-| **Network** | `Win32_NetworkAdapterConfiguration`, `Win32_NetworkAdapter` | Adapter/interface name, connection status, VPN detection badge (Cisco AnyConnect, GlobalProtect, WireGuard, OpenVPN, FortiClient, Pulse/Ivanti, Zscaler, WAN Miniport, etc.), IPv4/IPv6 addresses, subnet mask, default gateway, DNS servers, DHCP server & lease obtained/expires, MAC address, and link speed; includes a contextual **Flush DNS** (`ipconfig /flushdns`) action button across targeted devices |
+| **Network** | `Win32_NetworkAdapterConfiguration`, `Win32_NetworkAdapter` | Adapter/interface name, connection status, VPN detection badge (Cisco AnyConnect, GlobalProtect, WireGuard, OpenVPN, FortiClient, Pulse/Ivanti, Zscaler, WAN Miniport, etc.), IPv4/IPv6 addresses, subnet mask, default gateway, DNS servers, DHCP server & lease obtained/expires, MAC address, and link speed; includes a contextual **Flush DNS** (`ipconfig /flushdns`) action button and right-click quick-copy menu (**Copy IPv4 Address**, **Copy MAC Address**, **Copy IPv6 Address**, **Copy DNS Servers**, **Copy Gateway**, **Copy Cell Value**, and **Copy Adapter Details** across one or multiple selected rows) |
 | **Applications** | Remote Registry `Uninstall` keys *(safe — never queries `Win32_Product`)* | Grouped by app + version; searchable; **Uninstall** selected apps across checked devices |
 | **Windows Updates** | `Win32_QuickFixEngineering` | Grouped by KB ID (`HotFixId`) with description and install date |
 | **Services** | `Win32_Service` | Grouped by service; **Start**, **Stop**, and **Restart** across checked devices |
@@ -26,6 +26,7 @@ Inspect and manage 11 categories of live system data across one device, multiple
 | **Batteries** | `Win32_Battery` / WMI battery status | Design capacity, full charge capacity, health %, charge state |
 
 - **Group by Item Toggle:** On by default for multi-device views on the 6 groupable tabs (`Applications`, `Windows Updates`, `Services`, `Drivers`, `User Profiles`, `Local Group Members`); uncheck to switch to a flat list.
+- **Right-Click Copy:** Right-click any cell or multi-row selection on flat System Information tabs to copy the clicked cell or selected row(s); on the **Network** tab, quick-copy **IPv4**, **MAC**, **IPv6**, **DNS Servers**, **Gateway**, **Cell Value**, or full **Adapter Details**.
 - **Cached Tab Loads & Refresh:** Switching tabs caches results for snappy navigation; click **Refresh** to re-query live.
 - **Export to CSV:** Exports the current tab across all loaded devices.
 

@@ -281,7 +281,25 @@
           </DataGrid>
 
           <!-- Tab 11: Network -->
-          <DataGrid x:Name="NetworkGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Visibility="Collapsed">
+          <DataGrid x:Name="NetworkGrid"
+                    Style="{DynamicResource OpenCMToolsDataGrid}"
+                    Visibility="Collapsed"
+                    PreviewMouseRightButtonDown="DataGrid_PreviewMouseRightButtonDown"
+                    ContextMenuOpening="NetworkGrid_ContextMenuOpening">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem x:Name="NetworkCopyIpv4MenuItem" Header="Copy IPv4 Address" Click="CopyNetworkIpv4_Click" />
+                <MenuItem x:Name="NetworkCopyMacMenuItem" Header="Copy MAC Address" Click="CopyNetworkMac_Click" />
+                <MenuItem x:Name="NetworkCopyIpv6MenuItem" Header="Copy IPv6 Address" Click="CopyNetworkIpv6_Click" />
+                <MenuItem x:Name="NetworkCopyDnsMenuItem" Header="Copy DNS Servers" Click="CopyNetworkDns_Click" />
+                <MenuItem x:Name="NetworkCopyGatewayMenuItem" Header="Copy Gateway" Click="CopyNetworkGateway_Click" />
+                <Separator />
+                <MenuItem x:Name="NetworkCopyCellMenuItem" Header="Copy Cell Value" Click="CopyGridCell_Click" />
+                <MenuItem x:Name="NetworkCopyDetailsMenuItem" Header="Copy Adapter Details" Click="CopyNetworkDetails_Click" />
+                <Separator />
+                <MenuItem x:Name="NetworkFlushDnsMenuItem" Header="Flush DNS" Click="FlushDns_Click" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
             <DataGrid.Columns>
               <DataGridTextColumn Header="Device" Binding="{Binding DeviceName}" Width="120" />
               <DataGridTextColumn Header="Alias" Binding="{Binding InterfaceAlias}" Width="115" />

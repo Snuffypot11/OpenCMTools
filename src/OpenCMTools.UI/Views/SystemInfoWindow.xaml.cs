@@ -3,10 +3,17 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Microsoft.Win32;
 using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
@@ -51,6 +58,8 @@ namespace OpenCMTools.UI.Views
         private List<LocalGroupMemberInfo> _groupItems = new List<LocalGroupMemberInfo>();
         private List<BatteryInfo> _batteryItems = new List<BatteryInfo>();
         private List<NetworkAdapterInfo> _networkItems = new List<NetworkAdapterInfo>();
+        private string _lastRightClickedCellText = string.Empty;
+        private string _lastRightClickedColumnHeader = string.Empty;
 
         public SystemInfoWindow(IReadOnlyList<TargetDevice> devices, ISystemInfoCollector collector, OpenCMToolsSettings settings)
         {
@@ -86,6 +95,11 @@ namespace OpenCMTools.UI.Views
 
             LocalGroupCombo.ItemsSource = new[] { "Administrators", "Remote Desktop Users", "Users", "Power Users", "Hyper-V Administrators" };
             LocalGroupCombo.SelectedIndex = 0;
+
+            foreach (var grid in new[] { OsGrid, HardwareGrid, DisksGrid, ApplicationsGrid, UpdatesGrid, ServicesGrid, DriversGrid, ProfilesGrid, LocalGroupsGrid, BatteriesGrid })
+            {
+                AttachGenericCopyContextMenu(grid);
+            }
 
             UpdateVisiblePane();
             Loaded += async (_, __) => await LoadActiveTabAsync(forceRefresh: true);
@@ -593,6 +607,312 @@ namespace OpenCMTools.UI.Views
             });
 
             StatusSummaryText.Text = $"Flushed DNS cache on {succeeded} of {scope.Count} device(s).";
+        }
+
+        private void AttachGenericCopyContextMenu(DataGrid grid)
+        {
+            var copyCellItem = new MenuItem { Header = "Copy Cell Value" };
+            copyCellItem.Click += CopyGridCell_Click;
+
+            var copyRowsItem = new MenuItem { Header = "Copy Selected Row" };
+            copyRowsItem.Click += (_, __) => CopyGenericGridRows(grid);
+
+            var menu = new ContextMenu();
+            menu.Items.Add(copyCellItem);
+            menu.Items.Add(copyRowsItem);
+
+            grid.ContextMenu = menu;
+            grid.PreviewMouseRightButtonDown += DataGrid_PreviewMouseRightButtonDown;
+            grid.ContextMenuOpening += (_, __) =>
+            {
+                ConfigureCopyCellMenuItem(copyCellItem);
+                int count = grid.SelectedItems.Count;
+                copyRowsItem.IsEnabled = count > 0;
+                copyRowsItem.Header = count > 1 ? $"Copy Selected Rows ({count})" : "Copy Selected Row";
+            };
+        }
+
+        private void DataGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var grid = sender as DataGrid;
+            _lastRightClickedCellText = string.Empty;
+            _lastRightClickedColumnHeader = string.Empty;
+            if (grid == null) return;
+
+            var dep = e.OriginalSource as DependencyObject;
+            var cell = FindVisualParent<DataGridCell>(dep);
+            var row = FindVisualParent<DataGridRow>(dep);
+
+            if (row != null && !row.IsSelected)
+            {
+                grid.SelectedItems.Clear();
+                row.IsSelected = true;
+                grid.CurrentItem = row.Item;
+            }
+
+            if (cell != null)
+            {
+                _lastRightClickedColumnHeader = cell.Column?.Header?.ToString()?.Trim() ?? string.Empty;
+                if (cell.Content is TextBlock tb)
+                {
+                    _lastRightClickedCellText = tb.Text?.Trim() ?? string.Empty;
+                }
+                else if (cell.Content is CheckBox cb)
+                {
+                    _lastRightClickedCellText = cb.IsChecked == true ? "True" : "False";
+                }
+                else
+                {
+                    _lastRightClickedCellText = cell.Content?.ToString()?.Trim() ?? string.Empty;
+                }
+            }
+        }
+
+        private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
+        {
+            var current = child;
+            while (current != null)
+            {
+                if (current is T match)
+                {
+                    return match;
+                }
+
+                current = (current is Visual || current is Visual3D)
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+            return null;
+        }
+
+        private void NetworkGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            var selected = NetworkGrid.SelectedItems.OfType<NetworkAdapterInfo>().ToList();
+
+            ConfigureNetworkCopyMenuItem(
+                NetworkCopyIpv4MenuItem,
+                "IPv4 Address",
+                "IPv4 Addresses",
+                NetworkDiagnosticsHelper.ExtractCopyValueList(selected, n => n.IPv4Addresses));
+
+            ConfigureNetworkCopyMenuItem(
+                NetworkCopyMacMenuItem,
+                "MAC Address",
+                "MAC Addresses",
+                NetworkDiagnosticsHelper.ExtractCopyValueList(selected, n => n.MacAddress));
+
+            ConfigureNetworkCopyMenuItem(
+                NetworkCopyIpv6MenuItem,
+                "IPv6 Address",
+                "IPv6 Addresses",
+                NetworkDiagnosticsHelper.ExtractCopyValueList(selected, n => n.IPv6Addresses));
+
+            ConfigureNetworkCopyMenuItem(
+                NetworkCopyDnsMenuItem,
+                "DNS Servers",
+                "DNS Servers",
+                NetworkDiagnosticsHelper.ExtractCopyValueList(selected, n => n.DnsServers));
+
+            ConfigureNetworkCopyMenuItem(
+                NetworkCopyGatewayMenuItem,
+                "Gateway",
+                "Gateways",
+                NetworkDiagnosticsHelper.ExtractCopyValueList(selected, n => n.DefaultGateway));
+
+            ConfigureCopyCellMenuItem(NetworkCopyCellMenuItem);
+
+            NetworkCopyDetailsMenuItem.IsEnabled = selected.Count > 0;
+            NetworkCopyDetailsMenuItem.Header = selected.Count > 1
+                ? $"Copy Adapter Details ({selected.Count} selected)"
+                : "Copy Adapter Details";
+
+            int deviceCount = selected.Select(n => n.DeviceName)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            NetworkFlushDnsMenuItem.IsEnabled = selected.Count > 0;
+            NetworkFlushDnsMenuItem.Header = deviceCount > 1
+                ? $"Flush DNS ({deviceCount} devices)"
+                : "Flush DNS";
+        }
+
+        private static void ConfigureNetworkCopyMenuItem(MenuItem item, string singularLabel, string pluralLabel, List<string> values)
+        {
+            item.IsEnabled = values.Count > 0;
+            if (values.Count == 0)
+            {
+                item.Header = EscapeMenuUnderscores($"Copy {singularLabel}");
+            }
+            else if (values.Count == 1)
+            {
+                var preview = NetworkDiagnosticsHelper.TruncateForMenuPreview(values[0]);
+                item.Header = EscapeMenuUnderscores($"Copy {singularLabel} ({preview})");
+            }
+            else
+            {
+                item.Header = EscapeMenuUnderscores($"Copy {pluralLabel} ({values.Count})");
+            }
+        }
+
+        private void ConfigureCopyCellMenuItem(MenuItem item)
+        {
+            bool hasCell = !string.IsNullOrWhiteSpace(_lastRightClickedCellText);
+            item.IsEnabled = hasCell;
+            if (!hasCell)
+            {
+                item.Header = "Copy Cell Value";
+                return;
+            }
+
+            var preview = NetworkDiagnosticsHelper.TruncateForMenuPreview(_lastRightClickedCellText);
+            item.Header = string.IsNullOrWhiteSpace(_lastRightClickedColumnHeader)
+                ? EscapeMenuUnderscores($"Copy Cell Value ({preview})")
+                : EscapeMenuUnderscores($"Copy {_lastRightClickedColumnHeader} ({preview})");
+        }
+
+        private static string EscapeMenuUnderscores(string text) =>
+            string.IsNullOrEmpty(text) ? string.Empty : text.Replace("_", "__");
+
+        private void CopyNetworkIpv4_Click(object sender, RoutedEventArgs e) =>
+            CopyNetworkField(n => n.IPv4Addresses, "IPv4 address", "IPv4 addresses");
+
+        private void CopyNetworkMac_Click(object sender, RoutedEventArgs e) =>
+            CopyNetworkField(n => n.MacAddress, "MAC address", "MAC addresses");
+
+        private void CopyNetworkIpv6_Click(object sender, RoutedEventArgs e) =>
+            CopyNetworkField(n => n.IPv6Addresses, "IPv6 address", "IPv6 addresses");
+
+        private void CopyNetworkDns_Click(object sender, RoutedEventArgs e) =>
+            CopyNetworkField(n => n.DnsServers, "DNS servers", "DNS server entries");
+
+        private void CopyNetworkGateway_Click(object sender, RoutedEventArgs e) =>
+            CopyNetworkField(n => n.DefaultGateway, "gateway", "gateways");
+
+        private void CopyNetworkField(Func<NetworkAdapterInfo, string?> selector, string singularLabel, string pluralLabel)
+        {
+            var selected = NetworkGrid.SelectedItems.OfType<NetworkAdapterInfo>().ToList();
+            var values = NetworkDiagnosticsHelper.ExtractCopyValueList(selected, selector);
+            if (values.Count == 0)
+            {
+                StatusSummaryText.Text = $"No {singularLabel} available on selected row(s).";
+                return;
+            }
+
+            var payload = string.Join(Environment.NewLine, values);
+            var status = values.Count == 1
+                ? $"Copied {singularLabel}: {values[0]}"
+                : $"Copied {values.Count} {pluralLabel} to clipboard.";
+            TryCopyToClipboard(payload, status);
+        }
+
+        private void CopyNetworkDetails_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = NetworkGrid.SelectedItems.OfType<NetworkAdapterInfo>().ToList();
+            var payload = NetworkDiagnosticsHelper.FormatAdapterDetailsForCopy(selected);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                StatusSummaryText.Text = "Select one or more network adapters first.";
+                return;
+            }
+
+            var status = selected.Count == 1
+                ? $"Copied adapter details for {selected[0].DeviceName}."
+                : $"Copied details for {selected.Count} network adapters to clipboard.";
+            TryCopyToClipboard(payload, status);
+        }
+
+        private void CopyGridCell_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_lastRightClickedCellText)) return;
+            var label = string.IsNullOrWhiteSpace(_lastRightClickedColumnHeader)
+                ? "cell value"
+                : _lastRightClickedColumnHeader;
+            TryCopyToClipboard(_lastRightClickedCellText, $"Copied {label}: {NetworkDiagnosticsHelper.TruncateForMenuPreview(_lastRightClickedCellText)}");
+        }
+
+        private void CopyGenericGridRows(DataGrid grid)
+        {
+            var items = grid.SelectedItems.Cast<object>().Where(o => o != null).ToList();
+            if (items.Count == 0) return;
+
+            var columns = grid.Columns.OfType<DataGridBoundColumn>().ToList();
+            if (columns.Count == 0) return;
+
+            var sb = new StringBuilder();
+            if (items.Count > 1)
+            {
+                sb.AppendLine(string.Join("\t", columns.Select(c => (c.Header?.ToString() ?? string.Empty).Replace('\t', ' '))));
+            }
+
+            foreach (var item in items)
+            {
+                var cells = new List<string>(columns.Count);
+                foreach (var col in columns)
+                {
+                    cells.Add(ExtractColumnValue(item, col));
+                }
+                sb.AppendLine(string.Join("\t", cells));
+            }
+
+            var status = items.Count == 1
+                ? "Copied selected row to clipboard."
+                : $"Copied {items.Count} rows to clipboard.";
+            TryCopyToClipboard(sb.ToString().TrimEnd(), status);
+        }
+
+        private static string ExtractColumnValue(object item, DataGridBoundColumn col)
+        {
+            var binding = col.Binding as Binding;
+            var path = binding?.Path?.Path;
+            if (item == null || string.IsNullOrWhiteSpace(path)) return string.Empty;
+
+            object? current = item;
+            foreach (var segment in path!.Split('.'))
+            {
+                if (current == null) break;
+                var prop = current.GetType().GetProperty(segment, BindingFlags.Instance | BindingFlags.Public);
+                current = prop?.GetValue(current, null);
+            }
+
+            if (current == null) return string.Empty;
+
+            string text;
+            if (!string.IsNullOrEmpty(binding?.StringFormat) && current is IFormattable formattable)
+            {
+                text = formattable.ToString(binding!.StringFormat, null);
+            }
+            else
+            {
+                text = current.ToString() ?? string.Empty;
+            }
+
+            return text.Replace('\t', ' ').Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+        }
+
+        private void TryCopyToClipboard(string text, string statusMessage)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    Clipboard.SetText(text);
+                    StatusSummaryText.Text = statusMessage;
+                    return;
+                }
+                catch (ExternalException)
+                {
+                    Thread.Sleep(25);
+                }
+                catch (Exception ex)
+                {
+                    StatusSummaryText.Text = $"Unable to copy to clipboard: {ex.Message}";
+                    return;
+                }
+            }
+
+            StatusSummaryText.Text = "Clipboard is currently locked by another application; please try again.";
         }
 
         private async void LocalGroupCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
