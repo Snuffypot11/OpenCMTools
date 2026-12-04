@@ -361,5 +361,87 @@ namespace OpenCMTools.Tests
             Assert.Single(fallback);
             Assert.Equal("Client Policy (Local WMI)", fallback[0].CollectionName);
         }
+
+        [Fact]
+        public void NetworkTab_CopyHelpers_ExtractValuesFormatDetailsAndWireContextMenu()
+        {
+            var adapters = new[]
+            {
+                new NetworkAdapterInfo
+                {
+                    DeviceName = "WS-01",
+                    InterfaceAlias = "Ethernet",
+                    AdapterName = "Intel(R) Ethernet Connection",
+                    Status = "Connected",
+                    IPv4Addresses = "10.10.1.50",
+                    SubnetMask = "255.255.255.0",
+                    DefaultGateway = "10.10.1.1",
+                    DnsServers = "10.10.1.10, 10.10.1.11",
+                    DhcpEnabled = true,
+                    DhcpServer = "10.10.1.10",
+                    MacAddress = "00:15:5D:01:02:03",
+                    LinkSpeed = "1 Gbps",
+                    IsVpn = false,
+                    IPv6Addresses = "fe80::1"
+                },
+                new NetworkAdapterInfo
+                {
+                    DeviceName = "WS-02",
+                    InterfaceAlias = "VPN",
+                    AdapterName = "Cisco AnyConnect",
+                    Status = "Connected",
+                    IPv4Addresses = "",
+                    MacAddress = "00:15:5D:04:05:06",
+                    DnsServers = "10.20.0.10",
+                    IsVpn = true,
+                    VpnHint = "Cisco AnyConnect"
+                }
+            };
+
+            // Empty / single / multi value extraction
+            Assert.Equal(string.Empty, NetworkDiagnosticsHelper.ExtractCopyValues(Array.Empty<NetworkAdapterInfo>(), n => n.IPv4Addresses));
+            Assert.Equal("10.10.1.50", NetworkDiagnosticsHelper.ExtractCopyValues(new[] { adapters[0] }, n => n.IPv4Addresses));
+            Assert.Equal("00:15:5D:01:02:03" + Environment.NewLine + "00:15:5D:04:05:06",
+                NetworkDiagnosticsHelper.ExtractCopyValues(adapters, n => n.MacAddress));
+            // Blank IPv4 on second adapter is skipped rather than producing trailing blank lines
+            Assert.Equal("10.10.1.50", NetworkDiagnosticsHelper.ExtractCopyValues(adapters, n => n.IPv4Addresses));
+
+            // Full details formatting (1 item -> Key: Value block; >1 items -> TSV with header)
+            var singleDetails = NetworkDiagnosticsHelper.FormatAdapterDetailsForCopy(new[] { adapters[0] });
+            Assert.Contains("Device: WS-01", singleDetails);
+            Assert.Contains("IPv4: 10.10.1.50", singleDetails);
+            Assert.Contains("MAC Address: 00:15:5D:01:02:03", singleDetails);
+
+            var multiDetails = NetworkDiagnosticsHelper.FormatAdapterDetailsForCopy(adapters);
+            var lines = multiDetails.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(3, lines.Length);
+            Assert.StartsWith("Device\tAlias\tAdapter\tIPv4", lines[0]);
+            Assert.Contains("00:15:5D:01:02:03", lines[1]);
+            Assert.Contains("00:15:5D:04:05:06", lines[2]);
+
+            // Menu preview truncation & newline flattening
+            Assert.Equal("abc def", NetworkDiagnosticsHelper.TruncateForMenuPreview("  abc\r\ndef  ", 36));
+            Assert.Equal("1234567...", NetworkDiagnosticsHelper.TruncateForMenuPreview("1234567890ABC", 10));
+
+            // Structural wiring check on SystemInfoWindow.xaml & SystemInfoWindow.xaml.cs
+            var root = FindRepoRoot();
+            var sysInfoXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "SystemInfoWindow.xaml"));
+            var sysInfoCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "SystemInfoWindow.xaml.cs"));
+
+            Assert.Contains("NetworkCopyIpv4MenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyMacMenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyIpv6MenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyDnsMenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyGatewayMenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyCellMenuItem", sysInfoXaml);
+            Assert.Contains("NetworkCopyDetailsMenuItem", sysInfoXaml);
+            Assert.Contains("NetworkFlushDnsMenuItem", sysInfoXaml);
+            Assert.Contains("PreviewMouseRightButtonDown=\"DataGrid_PreviewMouseRightButtonDown\"", sysInfoXaml);
+            Assert.Contains("ContextMenuOpening=\"NetworkGrid_ContextMenuOpening\"", sysInfoXaml);
+
+            Assert.Contains("TryCopyToClipboard", sysInfoCs);
+            Assert.Contains("FindVisualParent", sysInfoCs);
+            Assert.Contains("EscapeMenuUnderscores", sysInfoCs);
+        }
     }
 }
