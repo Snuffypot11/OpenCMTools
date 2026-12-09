@@ -12,6 +12,7 @@ using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -27,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private List<DeploymentSummaryRow> _allDeployments = new List<DeploymentSummaryRow>();
         private string? _healthFilter;
         private string? _typeSliceFilter;
+        private readonly DataGridColumnFilterManager<DeploymentSummaryRow> _columnFilterManager;
 
         public DeploymentStatusDashboardView(
             ISmsProviderClient smsClient,
@@ -45,8 +47,133 @@ namespace OpenCMTools.UI.Views.Dashboards
             ErrorDrawer.Errors = _errors;
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
+            _columnFilterManager = new DataGridColumnFilterManager<DeploymentSummaryRow>(
+                DeploymentsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredDeployments,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<DeploymentSummaryRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "SoftwareName", HeaderText = "Software / Deployment", TextSelector = r => r.SoftwareName },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "DeploymentTypeLabel", HeaderText = "Type", TextSelector = r => r.DeploymentTypeLabel },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "CollectionName", HeaderText = "Collection", TextSelector = r => r.CollectionName },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "IntentLabel", HeaderText = "Intent", TextSelector = r => r.IntentLabel },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "TargetedCount",
+                    HeaderText = "Targeted",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.TargetedCount.ToString(),
+                    NumericSelector = r => r.TargetedCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 50", Min = 50, Max = null },
+                        new NumericRangePreset { Label = ">= 250", Min = 250, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "SuccessCount",
+                    HeaderText = "Success",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.SuccessCount.ToString(),
+                    NumericSelector = r => r.SuccessCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 50", Min = 50, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "InProgressCount",
+                    HeaderText = "In Progress",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.InProgressCount.ToString(),
+                    NumericSelector = r => r.InProgressCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "ErrorCount",
+                    HeaderText = "Errors",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.ErrorCount.ToString(),
+                    NumericSelector = r => r.ErrorCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "RequirementsNotMetCount",
+                    HeaderText = "Req. Not Met",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.RequirementsNotMetCount.ToString(),
+                    NumericSelector = r => r.RequirementsNotMetCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "UnknownCount",
+                    HeaderText = "Unknown",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.UnknownCount.ToString(),
+                    NumericSelector = r => r.UnknownCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "CompliancePercent",
+                    HeaderText = "Compliance %",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    HardMax = 100,
+                    UnitSuffix = "%",
+                    TextSelector = r => $"{r.CompliancePercent:0.0}%",
+                    NumericSelector = r => r.CompliancePercent,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 50%", Min = 0, Max = 50 },
+                        new NumericRangePreset { Label = "50-90%", Min = 50, Max = 90 },
+                        new NumericRangePreset { Label = ">= 90%", Min = 90, Max = 100 },
+                        new NumericRangePreset { Label = "100%", Min = 100, Max = 100 }
+                    }
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "DeploymentId", HeaderText = "Deployment ID", TextSelector = r => r.DeploymentId }
+            };
 
         private async Task LoadAsync()
         {
@@ -111,23 +238,34 @@ namespace OpenCMTools.UI.Views.Dashboards
             TypeChart.SelectedSliceKey = null;
             TypeFilterCombo.SelectedIndex = 0;
             SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
+        }
+
+        private IEnumerable<DeploymentSummaryRow> GetPreColumnFilteredDeployments()
+        {
+            var comboType = (TypeFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            var effectiveType = !string.IsNullOrWhiteSpace(_typeSliceFilter) ? _typeSliceFilter : comboType;
+            return DeploymentStatusAnalyzer.Filter(_allDeployments, effectiveType, _healthFilter, SearchBox.Text);
         }
 
         private void ApplyFilters()
         {
             var comboType = (TypeFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
-            var effectiveType = !string.IsNullOrWhiteSpace(_typeSliceFilter) ? _typeSliceFilter : comboType;
-            var filtered = DeploymentStatusAnalyzer.Filter(_allDeployments, effectiveType, _healthFilter, SearchBox.Text);
+            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredDeployments());
             DeploymentsGrid.ItemsSource = filtered;
 
+            var colSummary = _columnFilterManager.GetActiveSummary();
             bool hasFilter = !string.IsNullOrWhiteSpace(_healthFilter) ||
                              !string.IsNullOrWhiteSpace(_typeSliceFilter) ||
                              (!string.IsNullOrWhiteSpace(comboType) && !string.Equals(comboType, "All", StringComparison.OrdinalIgnoreCase)) ||
-                             !string.IsNullOrWhiteSpace(SearchBox.Text);
+                             !string.IsNullOrWhiteSpace(SearchBox.Text) ||
+                             _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allDeployments.Count} deployment(s) (double-click a row for asset details)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allDeployments.Count} deployment(s) (double-click a row for asset details)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allDeployments.Count} deployment(s)")
                 : $"Showing all {filtered.Count} deployment(s) (double-click a row for asset details)";
         }
 

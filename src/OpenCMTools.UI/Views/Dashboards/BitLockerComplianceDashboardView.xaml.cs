@@ -28,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private List<BitLockerComplianceRow> _allRows = new List<BitLockerComplianceRow>();
         private string? _selectedKeyBucket;
         private string? _selectedCompliance;
+        private readonly DataGridColumnFilterManager<BitLockerComplianceRow> _columnFilterManager;
 
         public BitLockerComplianceDashboardView(
             IActiveDirectoryClient adClient,
@@ -51,8 +52,30 @@ namespace OpenCMTools.UI.Views.Dashboards
             OuDropdown.PlaceholderText = "Select Organizational Unit(s) (blank = entire domain)";
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
 
+            _columnFilterManager = new DataGridColumnFilterManager<BitLockerComplianceRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetChartFilteredRows,
+                ApplyFilter,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadSelectorsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<BitLockerComplianceRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "KeyStorage", HeaderText = "Key Storage", TextSelector = r => r.KeyStorage },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "UnifiedCompliance", HeaderText = "Unified Compliance", TextSelector = r => r.UnifiedCompliance },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "CmBitLockerCompliance", HeaderText = "CM BitLocker Compliance", TextSelector = r => r.CmBitLockerCompliance },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "EncryptionMethod", HeaderText = "Encryption Method", TextSelector = r => r.EncryptionMethod },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "ProtectionStatus", HeaderText = "Protection Status", TextSelector = r => r.ProtectionStatus },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "DistinguishedName", HeaderText = "Distinguished Name", TextSelector = r => r.DistinguishedName },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", TextSelector = r => r.PasswordLastSet.HasValue ? r.PasswordLastSet.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "OperatingSystem", HeaderText = "OS", TextSelector = r => r.OperatingSystem },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "OperatingSystemVersion", HeaderText = "OS Version", TextSelector = r => r.OperatingSystemVersion }
+            };
 
         private async Task LoadSelectorsAsync()
         {
@@ -97,6 +120,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             _selectedCompliance = null;
             KeyStorageChart.SelectedSliceKey = null;
             ComplianceChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
 
             bool byCollection = SearchByCollectionRadio.IsChecked == true;
             var selectedOus = byCollection ? Array.Empty<string>() : OuDropdown.GetSelectedKeys();
@@ -162,7 +186,17 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilter();
         }
 
-        private void ApplyFilter()
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _selectedKeyBucket = null;
+            _selectedCompliance = null;
+            KeyStorageChart.SelectedSliceKey = null;
+            ComplianceChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
+            ApplyFilter();
+        }
+
+        private IEnumerable<BitLockerComplianceRow> GetChartFilteredRows()
         {
             IEnumerable<BitLockerComplianceRow> filtered = _allRows;
             if (!string.IsNullOrWhiteSpace(_selectedKeyBucket))
@@ -173,16 +207,24 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 filtered = filtered.Where(r => string.Equals(r.UnifiedComplianceState.ToString(), _selectedCompliance, StringComparison.OrdinalIgnoreCase));
             }
+            return filtered;
+        }
 
-            var list = filtered.ToList();
+        private void ApplyFilter()
+        {
+            var list = _columnFilterManager.ApplyFilters(GetChartFilteredRows());
             ResultsGrid.ItemsSource = list;
 
             var activeFilters = new List<string>();
             if (!string.IsNullOrWhiteSpace(_selectedKeyBucket)) activeFilters.Add($"Storage={_selectedKeyBucket}");
             if (!string.IsNullOrWhiteSpace(_selectedCompliance)) activeFilters.Add($"Compliance={_selectedCompliance}");
+            var colSummary = _columnFilterManager.GetActiveSummary();
+            if (!string.IsNullOrWhiteSpace(colSummary)) activeFilters.Add(colSummary);
+
+            ClearFiltersButton.Visibility = activeFilters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = activeFilters.Count == 0
                 ? $"Showing all {list.Count} device(s)"
-                : $"Filtered ({string.Join(", ", activeFilters)}): {list.Count} of {_allRows.Count} device(s)";
+                : $"Filtered ({string.Join(" AND ", activeFilters)}): {list.Count} of {_allRows.Count} device(s)";
         }
 
         private TargetDevice[] GetSelectedDevices() =>

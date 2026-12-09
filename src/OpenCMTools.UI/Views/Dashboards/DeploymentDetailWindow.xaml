@@ -26,6 +26,7 @@
     </DockPanel>
 
     <DockPanel Grid.Row="1" Margin="0,0,0,8">
+      <Button x:Name="ClearFiltersButton" DockPanel.Dock="Right" Content="Clear Filters" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="Status:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
         <ComboBox x:Name="StatusFilterCombo" Width="155" Margin="0,0,12,0" SelectionChanged="Filter_Changed">
@@ -57,7 +58,7 @@
       <DataGrid.Columns>
         <DataGridTextColumn Header="Device Name" Binding="{Binding DeviceName}" Width="145" />
         <DataGridTextColumn Header="Status" Binding="{Binding StatusCategory}" Width="125" />
-        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="95" />
+        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="105" />
         <DataGridTextColumn Header="Error Description" Binding="{Binding ErrorDescription}" Width="230" />
         <DataGridTextColumn Header="Last TS Step" Binding="{Binding LastStepName}" Width="145" />
         <DataGridTextColumn Header="Last Message" Binding="{Binding LastMessageTime, StringFormat=yyyy-MM-dd HH:mm}" Width="125" />

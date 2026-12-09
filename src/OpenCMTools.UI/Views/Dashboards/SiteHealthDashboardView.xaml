@@ -60,15 +60,15 @@
       <TabItem x:Name="ComponentsTab" Header="Site Components">
         <DataGrid x:Name="ComponentsGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="4">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="60" />
+            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="72" />
             <DataGridTextColumn Header="Server" Binding="{Binding MachineName}" Width="185" />
             <DataGridTextColumn Header="Component" Binding="{Binding ComponentName}" Width="225" />
-            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="85" />
-            <DataGridTextColumn Header="State" Binding="{Binding State}" Width="90" />
-            <DataGridTextColumn Header="Availability" Binding="{Binding AvailabilityState}" Width="95" />
-            <DataGridTextColumn Header="Errors" Binding="{Binding Errors}" Width="70" />
-            <DataGridTextColumn Header="Warnings" Binding="{Binding Warnings}" Width="80" />
-            <DataGridTextColumn Header="Infos" Binding="{Binding Infos}" Width="75" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+            <DataGridTextColumn Header="State" Binding="{Binding State}" Width="100" />
+            <DataGridTextColumn Header="Availability" Binding="{Binding AvailabilityState}" Width="105" />
+            <DataGridTextColumn Header="Errors" Binding="{Binding Errors}" Width="85" />
+            <DataGridTextColumn Header="Warnings" Binding="{Binding Warnings}" Width="95" />
+            <DataGridTextColumn Header="Infos" Binding="{Binding Infos}" Width="85" />
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>
@@ -76,15 +76,15 @@
       <TabItem x:Name="SiteSystemsTab" Header="Site System Storage">
         <DataGrid x:Name="SiteSystemsGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="4">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="55" />
+            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="72" />
             <DataGridTextColumn Header="Site System" Binding="{Binding SiteSystem}" Width="180" />
             <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="175" />
             <DataGridTextColumn Header="Storage Object" Binding="{Binding StorageObject}" Width="215" />
-            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="75" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="88" />
             <DataGridTextColumn Header="Disk Health" Binding="{Binding DiskHealth}" Width="135" />
-            <DataGridTextColumn Header="% Free" Binding="{Binding PercentFreeDisplay}" Width="115" />
-            <DataGridTextColumn Header="Free (GB)" Binding="{Binding FreeSpaceGb, StringFormat=0.0}" Width="80" />
-            <DataGridTextColumn Header="Total (GB)" Binding="{Binding TotalSpaceGb, StringFormat=0.0}" Width="80" />
+            <DataGridTextColumn Header="% Free" Binding="{Binding PercentFreeDisplay}" SortMemberPath="PercentFree" Width="115" />
+            <DataGridTextColumn Header="Free (GB)" Binding="{Binding FreeSpaceGb, StringFormat=0.0}" Width="98" />
+            <DataGridTextColumn Header="Total (GB)" Binding="{Binding TotalSpaceGb, StringFormat=0.0}" Width="98" />
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>
@@ -92,12 +92,12 @@
       <TabItem x:Name="SupSyncTab" Header="WSUS / SUP Sync">
         <DataGrid x:Name="SupSyncGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="4">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="60" />
+            <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="72" />
             <DataGridTextColumn Header="WSUS / SUP Server" Binding="{Binding SyncServer}" Width="200" />
             <DataGridTextColumn Header="Last Sync State" Binding="{Binding SyncState}" Width="185" />
             <DataGridTextColumn Header="Last Sync Time" Binding="{Binding LastSyncTime, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
             <DataGridTextColumn Header="Last Successful Sync" Binding="{Binding LastSuccessfulSyncTime, StringFormat=yyyy-MM-dd HH:mm}" Width="140" />
-            <DataGridTextColumn Header="Error Code" Binding="{Binding LastSyncErrorCode}" Width="85" />
+            <DataGridTextColumn Header="Error Code" Binding="{Binding LastSyncErrorCode}" Width="100" />
             <DataGridTextColumn Header="Summary" Binding="{Binding StatusSummary}" Width="*" MinWidth="160" />
           </DataGrid.Columns>
         </DataGrid>

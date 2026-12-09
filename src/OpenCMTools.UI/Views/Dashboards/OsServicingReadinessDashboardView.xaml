@@ -90,13 +90,13 @@
         <DataGridTextColumn Header="Feature Version" Binding="{Binding DisplayVersion}" Width="125" />
         <DataGridTextColumn Header="OS Build" Binding="{Binding OsBuild}" Width="110" />
         <DataGridTextColumn Header="Servicing Status" Binding="{Binding ServicingStatusLabel}" Width="120" />
-        <DataGridTextColumn Header="EOS Date" Binding="{Binding EndOfServicingDate, StringFormat=yyyy-MM-dd}" Width="95" />
+        <DataGridTextColumn Header="EOS Date" Binding="{Binding EndOfServicingDate, StringFormat=yyyy-MM-dd}" Width="105" />
         <DataGridTextColumn Header="Lifecycle Source" Binding="{Binding LifecycleSource}" Width="115" />
         <DataGridTextColumn Header="Win11 Readiness" Binding="{Binding UpgradeReadinessLabel}" Width="135" />
         <DataGridTextColumn Header="TPM" Binding="{Binding TpmStatus}" Width="120" />
-        <DataGridTextColumn Header="Secure Boot" Binding="{Binding SecureBootStatus}" Width="95" />
-        <DataGridTextColumn Header="RAM (GB)" Binding="{Binding TotalRamGb, StringFormat=0.0}" Width="75" />
-        <DataGridTextColumn Header="Free C: (GB)" Binding="{Binding FreeDiskGb, StringFormat=0.0}" Width="85" />
+        <DataGridTextColumn Header="Secure Boot" Binding="{Binding SecureBootStatus}" Width="105" />
+        <DataGridTextColumn Header="RAM (GB)" Binding="{Binding TotalRamGb, StringFormat=0.0}" Width="95" />
+        <DataGridTextColumn Header="Free C: (GB)" Binding="{Binding FreeDiskGb, StringFormat=0.0}" Width="105" />
         <DataGridTextColumn Header="Blockers / Notes" Binding="{Binding BlockerReasons}" Width="*" MinWidth="180" />
       </DataGrid.Columns>
     </DataGrid>

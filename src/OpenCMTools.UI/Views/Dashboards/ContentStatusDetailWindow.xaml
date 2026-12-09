@@ -28,9 +28,9 @@
     <DataGrid x:Name="StatusGrid" Grid.Row="1" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="0,0,0,10">
       <DataGrid.Columns>
         <DataGridTextColumn Header="Distribution Point" Binding="{Binding DistributionPoint}" Width="210" />
-        <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="55" />
-        <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="90" />
-        <DataGridTextColumn Header="Msg ID" Binding="{Binding MessageId}" Width="65" />
+        <DataGridTextColumn Header="Site" Binding="{Binding SiteCode}" Width="75" />
+        <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="100" />
+        <DataGridTextColumn Header="Msg ID" Binding="{Binding MessageId}" Width="85" />
         <DataGridTextColumn Header="Last Update" Binding="{Binding LastUpdateDate, StringFormat=yyyy-MM-dd HH:mm}" Width="125" />
         <DataGridTextColumn Header="Message Summary" Binding="{Binding MessageSummary}" Width="*" MinWidth="200" />
       </DataGrid.Columns>
@@ -38,6 +38,7 @@
 
     <DockPanel Grid.Row="2">
       <Button Content="Close" DockPanel.Dock="Right" Width="85" Style="{DynamicResource StandardButton}" IsCancel="True" />
+      <Button x:Name="ClearFiltersButton" Content="Clear Filters" DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <TextBlock x:Name="ActionStatusText" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,12,0" />
     </DockPanel>
   </Grid>

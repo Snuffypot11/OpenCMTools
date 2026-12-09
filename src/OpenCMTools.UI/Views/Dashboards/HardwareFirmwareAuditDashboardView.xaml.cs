@@ -97,6 +97,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     HeaderText = "Storage (GB)",
                     Kind = ColumnFilterKind.NumericRange,
                     AllowTextFilterOnNumeric = true,
+                    TextFilterLabel = "Drive / text contains",
                     TextSelector = r => r.StorageSummary,
                     NumericSelector = r => r.TotalStorageGb,
                     UnitSuffix = " GB",

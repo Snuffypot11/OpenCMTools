@@ -124,15 +124,16 @@
       <DataGrid.Columns>
         <DataGridTextColumn Header="Device Name" Binding="{Binding DeviceName}" Width="180" />
         <DataGridTextColumn Header="Compliance Status" Binding="{Binding ComplianceLabel}" Width="140" />
-        <DataGridTextColumn Header="Missing Updates" Binding="{Binding MissingCount}" Width="120" />
-        <DataGridTextColumn Header="Installed Updates" Binding="{Binding InstalledCount}" Width="125" />
-        <DataGridTextColumn Header="Unknown" Binding="{Binding UnknownCount}" Width="90" />
+        <DataGridTextColumn Header="Missing Updates" Binding="{Binding MissingCount}" Width="135" />
+        <DataGridTextColumn Header="Installed Updates" Binding="{Binding InstalledCount}" Width="140" />
+        <DataGridTextColumn Header="Unknown" Binding="{Binding UnknownCount}" Width="100" />
         <DataGridTextColumn Header="Missing Categories" Binding="{Binding MissingCategories}" Width="*" MinWidth="200" />
       </DataGrid.Columns>
     </DataGrid>
 
     <DockPanel Grid.Row="4">
       <Button Content="Export to CSV" DockPanel.Dock="Right" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      <Button x:Name="ClearFiltersButton" Content="Clear Filters" DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <TextBlock x:Name="FilterStatusText" DockPanel.Dock="Right" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
     </DockPanel>

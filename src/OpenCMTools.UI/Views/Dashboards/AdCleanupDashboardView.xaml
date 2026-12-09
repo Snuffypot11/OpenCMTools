@@ -104,6 +104,13 @@
               DockPanel.Dock="Right"
               Style="{DynamicResource StandardButton}"
               Click="ExportCsv_Click" />
+      <Button x:Name="ClearFiltersButton"
+              Content="Clear Filters"
+              DockPanel.Dock="Right"
+              Margin="0,0,8,0"
+              Visibility="Collapsed"
+              Style="{DynamicResource StandardButton}"
+              Click="ClearFilters_Click" />
       <TextBlock x:Name="FilterStatusText"
                  DockPanel.Dock="Right"
                  Margin="0,0,14,0"

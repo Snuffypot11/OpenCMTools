@@ -54,7 +54,7 @@
 - **OpenCMTools Settings** — External Tools (`PsExec`, auto-detected `CMTrace.exe`, `OneTrace.exe`, `CmRcViewer.exe`), concurrency/timeout/fast-offline settings, Light/Dark/System theme, **Icon Style** (`Fluent Duotone` / `Crisp Monochrome Outline` with MECM Console sync), safety controls, and manual GitHub Releases update check.
 
 ### Embedded Console Dashboards (*Assets and Compliance → Overview → OpenCMTools*)
-All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app):
+All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app) and support Excel-style per-column text/multi-select and numeric range filtering stacked on top of interactive charts:
 
 1. **Active Directory Cleanup Tool** — Compares AD OUs against ConfigMgr Collections with interactive pie chart (`ConfigMgr`, `Both`, `Active Directory`), 15-column grid, cleanup actions, error drawer, and CSV export.
 2. **BitLocker Compliance** — Audits on-premises BitLocker recovery key storage in AD & ConfigMgr alongside encryption and compliance status with two interactive pie charts, OU/Collection toggle, error drawer, and CSV export.

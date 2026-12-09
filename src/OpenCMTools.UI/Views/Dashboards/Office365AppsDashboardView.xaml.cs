@@ -34,6 +34,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         };
         private readonly Dictionary<Office365AuditDimension, string> _activeFilters = new Dictionary<Office365AuditDimension, string>();
         private readonly Dictionary<Office365AuditDimension, InteractivePieChart> _chartControls = new Dictionary<Office365AuditDimension, InteractivePieChart>();
+        private readonly DataGridColumnFilterManager<Office365ClientRow> _columnFilterManager;
 
         public Office365AppsDashboardView(
             ISmsProviderClient smsClient,
@@ -53,10 +54,34 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
+            _columnFilterManager = new DataGridColumnFilterManager<Office365ClientRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                () => Office365AppsAnalyzer.ApplyFilters(ApplySearchFilter(_allRows), _activeFilters),
+                RefreshChartsAndGrid,
+                _settings.Theme);
+
             RebuildChartStrip();
 
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<Office365ClientRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "Name", HeaderText = "Device Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "Channel", HeaderText = "Update Channel", TextSelector = r => r.Channel },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "VersionToReport", HeaderText = "Installed Version", TextSelector = r => r.VersionToReport },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "LatestKnownChannelVersion", HeaderText = "Channel Latest", TextSelector = r => r.LatestKnownChannelVersion },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "UpdateCurrency", HeaderText = "Update Currency", TextSelector = r => r.UpdateCurrency },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "VersionSource", HeaderText = "Ref Source", TextSelector = r => r.VersionSource },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "Platform", HeaderText = "Arch", TextSelector = r => r.Platform },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "OfficeMgmtCom", HeaderText = "ConfigMgr Managed", TextSelector = r => r.OfficeMgmtCom },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "UpdatesEnabled", HeaderText = "Updates Enabled", TextSelector = r => r.UpdatesEnabled },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "SharedComputerLicensing", HeaderText = "Shared Comp. Lic.", TextSelector = r => r.SharedComputerLicensing },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "ProductSuiteSummary", HeaderText = "Product Suite", TextSelector = r => r.ProductSuiteSummary },
+                new ColumnFilterDefinition<Office365ClientRow> { ColumnKey = "ProductReleaseIds", HeaderText = "Release IDs", TextSelector = r => r.ProductReleaseIds }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -89,6 +114,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             ScanButton.Content = "Scanning...";
             _errors.Clear();
             _activeFilters.Clear();
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -147,6 +173,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         {
             _activeFilters.Clear();
             SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
             RefreshChartsAndGrid();
         }
 
@@ -200,20 +227,24 @@ namespace OpenCMTools.UI.Views.Dashboards
             RefreshChartsAndGrid();
         }
 
+        private List<Office365ClientRow> ApplySearchFilter(IEnumerable<Office365ClientRow> rows)
+        {
+            var search = SearchBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(search)) return rows.ToList();
+
+            return rows.Where(r =>
+                r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.Channel.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.VersionToReport.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.ProductReleaseIds.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+        }
+
         private void RefreshChartsAndGrid()
         {
             bool nested = NestedFilteringCheck.IsChecked == true;
-            var filteredRows = Office365AppsAnalyzer.ApplyFilters(_allRows, _activeFilters);
-
-            var search = SearchBox.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                filteredRows = filteredRows.Where(r =>
-                    r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.Channel.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.VersionToReport.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.ProductReleaseIds.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            }
+            var searchFiltered = ApplySearchFilter(_allRows);
+            var columnFiltered = _columnFilterManager.ApplyFilters(searchFiltered);
+            var filteredRows = Office365AppsAnalyzer.ApplyFilters(columnFiltered, _activeFilters);
 
             foreach (var kv in _chartControls)
             {
@@ -226,11 +257,11 @@ namespace OpenCMTools.UI.Views.Dashboards
                     var otherFilters = _activeFilters
                         .Where(f => f.Key != dim)
                         .ToDictionary(f => f.Key, f => f.Value);
-                    sourceForChart = Office365AppsAnalyzer.ApplyFilters(_allRows, otherFilters);
+                    sourceForChart = Office365AppsAnalyzer.ApplyFilters(columnFiltered, otherFilters);
                 }
                 else
                 {
-                    sourceForChart = _allRows;
+                    sourceForChart = columnFiltered;
                 }
 
                 chart.SelectedSliceKey = _activeFilters.TryGetValue(dim, out var sel) ? sel : null;
@@ -238,7 +269,8 @@ namespace OpenCMTools.UI.Views.Dashboards
             }
 
             ResultsGrid.ItemsSource = filteredRows;
-            bool hasFilter = _activeFilters.Count > 0 || !string.IsNullOrWhiteSpace(search);
+            var search = SearchBox.Text?.Trim();
+            bool hasFilter = _activeFilters.Count > 0 || !string.IsNullOrWhiteSpace(search) || _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
 
             if (!hasFilter)
@@ -247,10 +279,21 @@ namespace OpenCMTools.UI.Views.Dashboards
             }
             else
             {
-                var summary = string.Join(" AND ", _activeFilters.Select(kv => $"{Office365AppsAnalyzer.GetDimensionDisplayName(kv.Key)}={kv.Value}"));
-                FilterStatusText.Text = string.IsNullOrWhiteSpace(summary)
-                    ? $"Filtered: {filteredRows.Count} of {_allRows.Count} device(s)"
-                    : $"Filtered ({summary}): {filteredRows.Count} of {_allRows.Count} device(s)";
+                var parts = new List<string>();
+                if (_activeFilters.Count > 0)
+                {
+                    parts.Add(string.Join(" AND ", _activeFilters.Select(kv => $"{Office365AppsAnalyzer.GetDimensionDisplayName(kv.Key)}={kv.Value}")));
+                }
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    parts.Add($"Search=\"{search}\"");
+                }
+                var colSummary = _columnFilterManager.GetActiveSummary();
+                if (!string.IsNullOrWhiteSpace(colSummary))
+                {
+                    parts.Add(colSummary);
+                }
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {filteredRows.Count} of {_allRows.Count} device(s)";
             }
         }
 

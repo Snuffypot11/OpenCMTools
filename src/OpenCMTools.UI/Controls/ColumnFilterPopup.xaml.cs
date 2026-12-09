@@ -84,7 +84,7 @@ namespace OpenCMTools.UI.Controls
                 var unit = string.IsNullOrWhiteSpace(_unitSuffix) ? string.Empty : $" ({_unitSuffix.Trim()})";
                 MinLabelText.Text = $"Min{unit}";
                 MaxLabelText.Text = $"Max{unit}";
-                ContainsLabelText.Text = "Drive / text contains";
+                ContainsLabelText.Text = string.IsNullOrWhiteSpace(definition.TextFilterLabel) ? "Contains text" : definition.TextFilterLabel!;
 
                 MinTextBox.Text = existingCriterion?.MinValue.HasValue == true
                     ? existingCriterion!.MinValue!.Value.ToString("0.##", CultureInfo.InvariantCulture)
@@ -94,25 +94,32 @@ namespace OpenCMTools.UI.Controls
                     : string.Empty;
                 IncludeBlanksCheck.IsChecked = existingCriterion?.IncludeBlanksInRange ?? false;
 
+                bool hasPresets = definition.RangePresets != null && definition.RangePresets.Count > 0;
+                PresetsHeaderText.Visibility = hasPresets ? Visibility.Visible : Visibility.Collapsed;
+                PresetsPanel.Visibility = hasPresets ? Visibility.Visible : Visibility.Collapsed;
+
                 PresetsPanel.Children.Clear();
-                foreach (var preset in definition.RangePresets)
+                if (hasPresets)
                 {
-                    var btn = new Button
+                    foreach (var preset in definition.RangePresets!)
                     {
-                        Content = preset.Label,
-                        Margin = new Thickness(0, 0, 5, 5),
-                        Padding = new Thickness(7, 2, 7, 2),
-                        MinHeight = 22,
-                        FontSize = 11
-                    };
-                    btn.SetResourceReference(StyleProperty, "StandardButton");
-                    btn.Click += (_, __) =>
-                    {
-                        MinTextBox.Text = preset.Min.HasValue ? preset.Min.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
-                        MaxTextBox.Text = preset.Max.HasValue ? preset.Max.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
-                        ApplyCurrent();
-                    };
-                    PresetsPanel.Children.Add(btn);
+                        var btn = new Button
+                        {
+                            Content = preset.Label,
+                            Margin = new Thickness(0, 0, 5, 5),
+                            Padding = new Thickness(7, 2, 7, 2),
+                            MinHeight = 22,
+                            FontSize = 11
+                        };
+                        btn.SetResourceReference(StyleProperty, "StandardButton");
+                        btn.Click += (_, __) =>
+                        {
+                            MinTextBox.Text = preset.Min.HasValue ? preset.Min.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+                            MaxTextBox.Text = preset.Max.HasValue ? preset.Max.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+                            ApplyCurrent();
+                        };
+                        PresetsPanel.Children.Add(btn);
+                    }
                 }
 
                 _allValueItems.Clear();

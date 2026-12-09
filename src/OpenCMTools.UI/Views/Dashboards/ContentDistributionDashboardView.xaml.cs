@@ -11,6 +11,7 @@ using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -25,6 +26,7 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private ContentDistributionSnapshot _snapshot = new ContentDistributionSnapshot();
         private DistributionPointSummary? _selectedDp;
+        private readonly DataGridColumnFilterManager<ContentDistributionItem> _columnFilterManager;
 
         public ContentDistributionDashboardView(
             ISmsProviderClient smsClient,
@@ -43,8 +45,59 @@ namespace OpenCMTools.UI.Views.Dashboards
             ErrorDrawer.Errors = _errors;
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
+            _columnFilterManager = new DataGridColumnFilterManager<ContentDistributionItem>(
+                ContentGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredItems,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadSnapshotAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<ContentDistributionItem>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "ContentName", HeaderText = "Content Name", TextSelector = r => r.ContentName },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "ContentType", HeaderText = "Type", TextSelector = r => r.ContentType },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "DistributionPoint", HeaderText = "Distribution Point", TextSelector = r => r.DistributionPoint },
+                new ColumnFilterDefinition<ContentDistributionItem>
+                {
+                    ColumnKey = "SourceVersion",
+                    HeaderText = "Source Version",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.SourceVersion.ToString(),
+                    NumericSelector = r => r.SourceVersion,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "1", Min = 1, Max = 1 },
+                        new NumericRangePreset { Label = "2-5", Min = 2, Max = 5 },
+                        new NumericRangePreset { Label = ">= 5", Min = 5, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "PackageId", HeaderText = "Package ID", TextSelector = r => r.PackageId },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "ObjectId", HeaderText = "Object ID", TextSelector = r => r.ObjectId },
+                new ColumnFilterDefinition<ContentDistributionItem>
+                {
+                    ColumnKey = "SourceSizeMb",
+                    HeaderText = "Source Size (MB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " MB",
+                    TextSelector = r => r.SourceSizeMb.ToString("0.00"),
+                    NumericSelector = r => r.SourceSizeMb,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 100 MB", Min = 0, Max = 100 },
+                        new NumericRangePreset { Label = "100-1024 MB", Min = 100, Max = 1024 },
+                        new NumericRangePreset { Label = ">= 1024 MB", Min = 1024, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "DistributionStatus", HeaderText = "Distribution Status", TextSelector = r => r.DistributionStatus },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "LastUpdateDate", HeaderText = "Last Update Date", TextSelector = r => r.LastUpdateDate.HasValue ? r.LastUpdateDate.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "Description", HeaderText = "Description", TextSelector = r => r.Description }
+            };
 
         private async Task LoadSnapshotAsync()
         {
@@ -144,20 +197,45 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (IsLoaded) ApplyFilters();
         }
 
-        private void ApplyFilters()
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _selectedDp = null;
+            DpChart.SelectedServerName = null;
+            UpdateDpDetailsPanel(_snapshot.DistributionPoints.FirstOrDefault(), isSelected: false);
+            StatusFilterCombo.SelectedIndex = 0;
+            SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
+            ApplyFilters();
+        }
+
+        private IEnumerable<ContentDistributionItem> GetPreColumnFilteredItems()
         {
             var statusFilter = (StatusFilterCombo?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
-            var filtered = ContentDistributionAnalyzer.FilterItems(
+            return ContentDistributionAnalyzer.FilterItems(
                 _snapshot.Items,
                 _selectedDp?.ServerName,
                 statusFilter,
                 SearchBox?.Text);
+        }
+
+        private void ApplyFilters()
+        {
+            var statusFilter = (StatusFilterCombo?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredItems());
 
             ContentGrid.ItemsSource = filtered;
 
+            bool hasFilter = _selectedDp != null ||
+                             !string.Equals(statusFilter, "All", StringComparison.OrdinalIgnoreCase) ||
+                             !string.IsNullOrWhiteSpace(SearchBox?.Text) ||
+                             _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
+
             int errCount = filtered.Count(i => i.State == ContentDistributionState.Error);
             var dpLabel = _selectedDp != null ? $"DP: {_selectedDp.ServerName} | " : "All DPs | ";
-            FilterStatusText.Text = $"{dpLabel}Showing {filtered.Count} of {_snapshot.Items.Count} content item(s) ({errCount} error)";
+            var colSummary = _columnFilterManager.GetActiveSummary();
+            var colSuffix = string.IsNullOrWhiteSpace(colSummary) ? string.Empty : $" | Column Filters: {colSummary}";
+            FilterStatusText.Text = $"{dpLabel}Showing {filtered.Count} of {_snapshot.Items.Count} content item(s) ({errCount} error){colSuffix}";
         }
 
         private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadSnapshotAsync();

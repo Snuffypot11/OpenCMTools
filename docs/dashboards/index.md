@@ -27,6 +27,7 @@ All 13 OpenCMTools dashboards are available directly under **Assets and Complian
 ## Shared Dashboard Capabilities
 
 - **Interactive Native Vector Charts:** Click any pie slice or Distribution Point bar to filter the data grid immediately; click the selected slice again to reset (or use **Clear Filters** / **Show All DPs**).
+- **Per-Column & Numeric Range Filtering:** Click any column header's funnel icon across all 13 dashboards and drill-down windows to search text, multi-select distinct values, or filter numeric/percentage columns by Min/Max ranges and quick presets — stacked cleanly on top of chart slices and search filters and cleared anytime via **Clear Filters**.
 - **Right-Click Row Actions:** Right-click any device or content row directly inside the dashboard grid to launch OpenCMTools remediation tools (e.g., *System Information*, *Client Information*, *Hardware Inventory Cycle*, *Add Device(s) to Collection*, *Delete from AD/ConfigMgr*, *Redistribute Content*, *Validate Content*).
 - **Resizable Columns & Auto Scrollbars:** All columns can be resized and scrolled horizontally without clipping.
 - **Collapsible Error Drawer:** Any failed WMI/AD/SMS Provider queries are logged cleanly in the bottom Error Drawer (`Time`, `Source`, `Message`, plus full details via **Copy All**) without interrupting the rest of the scan.

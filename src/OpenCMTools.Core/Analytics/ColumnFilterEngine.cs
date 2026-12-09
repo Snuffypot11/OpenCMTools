@@ -26,6 +26,7 @@ namespace OpenCMTools.Core.Analytics
         public Func<T, string?> TextSelector { get; set; } = _ => string.Empty;
         public Func<T, double?>? NumericSelector { get; set; }
         public bool AllowTextFilterOnNumeric { get; set; }
+        public string? TextFilterLabel { get; set; }
         public string UnitSuffix { get; set; } = string.Empty;
         public double? HardMin { get; set; }
         public double? HardMax { get; set; }

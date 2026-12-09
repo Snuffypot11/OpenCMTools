@@ -32,6 +32,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private System.Threading.CancellationTokenSource? _scanCts;
         private bool _lastQueryWasDeployedOnly;
         private HashSet<string> _lastQuerySugIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly DataGridColumnFilterManager<DeviceUpdateComplianceRow> _columnFilterManager;
 
         public SoftwareUpdatesDashboardView(
             ISmsProviderClient smsClient,
@@ -53,8 +54,68 @@ namespace OpenCMTools.UI.Views.Dashboards
             SugDropdown.PlaceholderText = "All Software Update Groups";
             SugDropdown.SelectionChanged += (_, __) => HandleScopeOrFilterChanged();
 
+            _columnFilterManager = new DataGridColumnFilterManager<DeviceUpdateComplianceRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredRows,
+                ApplySliceFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadSelectorsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<DeviceUpdateComplianceRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow> { ColumnKey = "DeviceName", HeaderText = "Device Name", TextSelector = r => r.DeviceName },
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow> { ColumnKey = "ComplianceLabel", HeaderText = "Compliance Status", TextSelector = r => r.ComplianceLabel },
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow>
+                {
+                    ColumnKey = "MissingCount",
+                    HeaderText = "Missing Updates",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.MissingCount.ToString(),
+                    NumericSelector = r => r.MissingCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = "1-5", Min = 1, Max = 5 },
+                        new NumericRangePreset { Label = ">= 5", Min = 5, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow>
+                {
+                    ColumnKey = "InstalledCount",
+                    HeaderText = "Installed Updates",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.InstalledCount.ToString(),
+                    NumericSelector = r => r.InstalledCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow>
+                {
+                    ColumnKey = "UnknownCount",
+                    HeaderText = "Unknown",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.UnknownCount.ToString(),
+                    NumericSelector = r => r.UnknownCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<DeviceUpdateComplianceRow> { ColumnKey = "MissingCategories", HeaderText = "Missing Categories", TextSelector = r => r.MissingCategories }
+            };
 
         private async Task LoadSelectorsAsync()
         {
@@ -119,6 +180,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 _categorySliceFilter = null;
                 CompliancePieChart.SelectedSliceKey = null;
                 CategoryPieChart.SelectedSliceKey = null;
+                _columnFilterManager.ClearAll();
                 RecomputeAnalysis();
             }
             catch (OperationCanceledException)
@@ -205,7 +267,17 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplySliceFilters();
         }
 
-        private void ApplySliceFilters()
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _complianceSliceFilter = null;
+            _categorySliceFilter = null;
+            CompliancePieChart.SelectedSliceKey = null;
+            CategoryPieChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
+            ApplySliceFilters();
+        }
+
+        private IEnumerable<DeviceUpdateComplianceRow> GetPreColumnFilteredRows()
         {
             IEnumerable<DeviceUpdateComplianceRow> query = _currentRows;
             if (!string.IsNullOrEmpty(_complianceSliceFilter))
@@ -217,10 +289,32 @@ namespace OpenCMTools.UI.Views.Dashboards
                 query = query.Where(r => r.MissingUpdates.Any(m =>
                     string.Equals(SoftwareUpdatesAnalyzer.MapCategoryBucket(m.Classification), _categorySliceFilter, StringComparison.OrdinalIgnoreCase)));
             }
+            return query;
+        }
 
-            var list = query.ToList();
+        private void ApplySliceFilters()
+        {
+            var list = _columnFilterManager.ApplyFilters(GetPreColumnFilteredRows());
             ResultsGrid.ItemsSource = list;
-            FilterStatusText.Text = $"Showing {list.Count} of {_currentRows.Count} device(s)";
+
+            bool hasFilter = !string.IsNullOrEmpty(_complianceSliceFilter) ||
+                             !string.IsNullOrEmpty(_categorySliceFilter) ||
+                             _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!hasFilter)
+            {
+                FilterStatusText.Text = $"Showing all {list.Count} device(s)";
+            }
+            else
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(_complianceSliceFilter)) parts.Add($"Compliance={_complianceSliceFilter}");
+                if (!string.IsNullOrEmpty(_categorySliceFilter)) parts.Add($"Category={_categorySliceFilter}");
+                var colSummary = _columnFilterManager.GetActiveSummary();
+                if (!string.IsNullOrWhiteSpace(colSummary)) parts.Add(colSummary);
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {list.Count} of {_currentRows.Count} device(s)";
+            }
         }
 
         private TargetDevice[] GetSelectedTargets() =>

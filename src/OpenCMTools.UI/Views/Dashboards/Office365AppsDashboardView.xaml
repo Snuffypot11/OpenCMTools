@@ -94,12 +94,12 @@
         <DataGridTextColumn Header="Update Channel" Binding="{Binding Channel}" Width="185" />
         <DataGridTextColumn Header="Installed Version" Binding="{Binding VersionToReport}" Width="125" />
         <DataGridTextColumn Header="Channel Latest" Binding="{Binding LatestKnownChannelVersion}" Width="125" />
-        <DataGridTextColumn Header="Update Currency" Binding="{Binding UpdateCurrency}" Width="105" />
-        <DataGridTextColumn Header="Ref Source" Binding="{Binding VersionSource}" Width="95" />
-        <DataGridTextColumn Header="Arch" Binding="{Binding Platform}" Width="65" />
+        <DataGridTextColumn Header="Update Currency" Binding="{Binding UpdateCurrency}" Width="120" />
+        <DataGridTextColumn Header="Ref Source" Binding="{Binding VersionSource}" Width="105" />
+        <DataGridTextColumn Header="Arch" Binding="{Binding Platform}" Width="78" />
         <DataGridTextColumn Header="ConfigMgr Managed" Binding="{Binding OfficeMgmtCom}" Width="140" />
-        <DataGridTextColumn Header="Updates Enabled" Binding="{Binding UpdatesEnabled}" Width="105" />
-        <DataGridTextColumn Header="Shared Comp. Lic." Binding="{Binding SharedComputerLicensing}" Width="110" />
+        <DataGridTextColumn Header="Updates Enabled" Binding="{Binding UpdatesEnabled}" Width="120" />
+        <DataGridTextColumn Header="Shared Comp. Lic." Binding="{Binding SharedComputerLicensing}" Width="128" />
         <DataGridTextColumn Header="Product Suite" Binding="{Binding ProductSuiteSummary}" Width="130" />
         <DataGridTextColumn Header="Release IDs" Binding="{Binding ProductReleaseIds}" Width="*" MinWidth="170" />
       </DataGrid.Columns>

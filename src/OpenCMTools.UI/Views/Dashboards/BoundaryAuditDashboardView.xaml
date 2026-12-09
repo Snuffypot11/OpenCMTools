@@ -62,9 +62,9 @@
           <DataGrid.Columns>
             <DataGridTextColumn Header="Boundary Group" Binding="{Binding GroupName}" Width="210" />
             <DataGridTextColumn Header="Health" Binding="{Binding HealthStatus}" Width="145" />
-            <DataGridTextColumn Header="Boundaries" Binding="{Binding MemberCount}" Width="85" />
-            <DataGridTextColumn Header="Site Systems" Binding="{Binding SiteSystemCount}" Width="90" />
-            <DataGridTextColumn Header="Default Site" Binding="{Binding DefaultSiteCode}" Width="90" />
+            <DataGridTextColumn Header="Boundaries" Binding="{Binding MemberCount}" Width="100" />
+            <DataGridTextColumn Header="Site Systems" Binding="{Binding SiteSystemCount}" Width="105" />
+            <DataGridTextColumn Header="Default Site" Binding="{Binding DefaultSiteCode}" Width="100" />
             <DataGridTextColumn Header="Assigned Site Systems (DP / MP / SUP)" Binding="{Binding AssignedSiteSystems}" Width="280" />
             <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" MinWidth="160" />
           </DataGrid.Columns>
@@ -78,7 +78,7 @@
             <DataGridTextColumn Header="Type" Binding="{Binding BoundaryType}" Width="135" />
             <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="180" />
             <DataGridTextColumn Header="Status" Binding="{Binding OverlapStatus}" Width="105" />
-            <DataGridTextColumn Header="Groups" Binding="{Binding GroupCount}" Width="65" />
+            <DataGridTextColumn Header="Groups" Binding="{Binding GroupCount}" Width="85" />
             <DataGridTextColumn Header="Assigned Boundary Group(s)" Binding="{Binding GroupNames}" Width="220" />
             <DataGridTextColumn Header="Overlap / Audit Details" Binding="{Binding OverlapDetails}" Width="*" MinWidth="180" />
           </DataGrid.Columns>

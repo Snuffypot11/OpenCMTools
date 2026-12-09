@@ -146,11 +146,11 @@
         <DataGridTextColumn Header="Content Name" Binding="{Binding ContentName}" Width="210" />
         <DataGridTextColumn Header="Type" Binding="{Binding ContentType}" Width="110" />
         <DataGridTextColumn Header="Distribution Point" Binding="{Binding DistributionPoint}" Width="175" />
-        <DataGridTextColumn Header="Source Version" Binding="{Binding SourceVersion}" Width="95" />
-        <DataGridTextColumn Header="Package ID" Binding="{Binding PackageId}" Width="90" />
+        <DataGridTextColumn Header="Source Version" Binding="{Binding SourceVersion}" Width="115" />
+        <DataGridTextColumn Header="Package ID" Binding="{Binding PackageId}" Width="105" />
         <DataGridTextColumn Header="Object ID" Binding="{Binding ObjectId}" Width="210" />
-        <DataGridTextColumn Header="Source Size (MB)" Binding="{Binding SourceSizeMb, StringFormat=0.00}" Width="105" />
-        <DataGridTextColumn Header="Distribution Status" Binding="{Binding DistributionStatus}" Width="115" />
+        <DataGridTextColumn Header="Source Size (MB)" Binding="{Binding SourceSizeMb, StringFormat=0.00}" Width="125" />
+        <DataGridTextColumn Header="Distribution Status" Binding="{Binding DistributionStatus}" Width="135" />
         <DataGridTextColumn Header="Last Update Date" Binding="{Binding LastUpdateDate, StringFormat=yyyy-MM-dd HH:mm}" Width="130" />
         <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" MinWidth="200" />
       </DataGrid.Columns>
@@ -159,6 +159,7 @@
     <!-- Footer -->
     <DockPanel Grid.Row="4">
       <Button Content="Export to CSV" DockPanel.Dock="Right" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      <Button x:Name="ClearFiltersButton" Content="Clear Filters" DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <TextBlock x:Name="FilterStatusText" DockPanel.Dock="Right" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
     </DockPanel>

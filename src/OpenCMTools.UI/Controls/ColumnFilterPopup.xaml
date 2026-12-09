@@ -15,7 +15,7 @@
 
       <!-- Numeric Range Section (e.g. Storage Free %, Memory GB, Storage GB) -->
       <StackPanel x:Name="RangeSection" Visibility="Collapsed" Margin="0,0,0,8">
-        <TextBlock Text="Quick Presets" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+        <TextBlock x:Name="PresetsHeaderText" Text="Quick Presets" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
         <WrapPanel x:Name="PresetsPanel" Orientation="Horizontal" Margin="0,0,0,8" />
 
         <Grid Margin="0,0,0,6">

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
@@ -27,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private string? _healthFilter;
         private string? _checkFilter;
         private string? _versionFilter;
+        private readonly DataGridColumnFilterManager<ClientHealthRow> _columnFilterManager;
 
         public ClientHealthDashboardView(
             ISmsProviderClient smsClient,
@@ -46,8 +48,30 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
+            _columnFilterManager = new DataGridColumnFilterManager<ClientHealthRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredRows,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<ClientHealthRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "Name", HeaderText = "Device Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "HealthStatus", HeaderText = "Health Status", TextSelector = r => r.HealthStatus },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "ClientCheckResult", HeaderText = "Client Check", TextSelector = r => r.ClientCheckResult },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "ClientVersion", HeaderText = "Client Version", TextSelector = r => r.ClientVersion },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "VersionStatus", HeaderText = "Version Status", TextSelector = r => r.VersionStatus },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "PendingRebootState", HeaderText = "Pending Reboot", TextSelector = r => r.PendingRebootState },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastPolicyRequest", HeaderText = "Last Policy Request", TextSelector = r => r.LastPolicyRequest.HasValue ? r.LastPolicyRequest.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastHardwareScan", HeaderText = "Last HW Scan", TextSelector = r => r.LastHardwareScan.HasValue ? r.LastHardwareScan.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastActiveTime", HeaderText = "Last Active", TextSelector = r => r.LastActiveTime.HasValue ? r.LastActiveTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "HealthIssues", HeaderText = "Issues", TextSelector = r => r.HealthIssues }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -92,6 +116,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             _healthFilter = null;
             _checkFilter = null;
             _versionFilter = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -168,10 +193,11 @@ namespace OpenCMTools.UI.Views.Dashboards
             HealthChart.SelectedSliceKey = null;
             CheckChart.SelectedSliceKey = null;
             VersionChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
         }
 
-        private void ApplyFilters()
+        private IEnumerable<ClientHealthRow> GetPreColumnFilteredRows()
         {
             IEnumerable<ClientHealthRow> q = _allRows;
 
@@ -191,14 +217,24 @@ namespace OpenCMTools.UI.Views.Dashboards
                     r.ClientVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
-            var filtered = q.ToList();
+            return q;
+        }
+
+        private void ApplyFilters()
+        {
+            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredRows());
             ResultsGrid.ItemsSource = filtered;
 
+            var search = SearchBox.Text?.Trim();
+            var colSummary = _columnFilterManager.GetActiveSummary();
             bool hasFilter = !string.IsNullOrWhiteSpace(_healthFilter) || !string.IsNullOrWhiteSpace(_checkFilter) ||
-                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search);
+                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search) ||
+                             _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allRows.Count} device(s)")
                 : $"Showing all {filtered.Count} device(s)";
         }
 

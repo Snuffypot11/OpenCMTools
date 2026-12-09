@@ -233,6 +233,209 @@ namespace OpenCMTools.Tests
             Assert.Contains("HorizontalContentAlignment\" Value=\"Stretch\"", darkTheme);
             Assert.DoesNotContain("{StaticResource", filterPopupXaml);
             Assert.DoesNotContain("{StaticResource", filterHeaderXaml);
+            Assert.Contains("x:Name=\"PresetsHeaderText\"", filterPopupXaml);
+        }
+
+        [Fact]
+        public void AllDashboardsAndDetailWindows_WireColumnFilterManagerForEveryGridColumn()
+        {
+            var root = FindRepoRoot();
+            var viewsDir = Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards");
+            var viewNames = new[]
+            {
+                "AdCleanupDashboardView",
+                "BitLockerComplianceDashboardView",
+                "BoundaryAuditDashboardView",
+                "ClientHealthDashboardView",
+                "ComplianceBaselinesDashboardView",
+                "ContentDistributionDashboardView",
+                "ContentStatusDetailWindow",
+                "DeploymentStatusDashboardView",
+                "DeploymentDetailWindow",
+                "HardwareFirmwareAuditDashboardView",
+                "LapsDashboardView",
+                "Office365AppsDashboardView",
+                "OsServicingReadinessDashboardView",
+                "SiteHealthDashboardView",
+                "SoftwareUpdatesDashboardView"
+            };
+
+            var headerRegex = new System.Text.RegularExpressions.Regex("<DataGridTextColumn\\b[^>]*\\bHeader=\"([^\"]+)\"", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+            foreach (var name in viewNames)
+            {
+                var xaml = File.ReadAllText(Path.Combine(viewsDir, $"{name}.xaml"));
+                var cs = File.ReadAllText(Path.Combine(viewsDir, $"{name}.xaml.cs"));
+
+                var matches = headerRegex.Matches(xaml);
+                Assert.True(matches.Count > 0, $"{name}.xaml should declare at least one DataGridTextColumn.");
+
+                foreach (System.Text.RegularExpressions.Match m in matches)
+                {
+                    var decodedHeader = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
+                    Assert.True(
+                        cs.Contains($"HeaderText = \"{decodedHeader}\""),
+                        $"{name}.xaml.cs is missing ColumnFilterDefinition with HeaderText = \"{decodedHeader}\".");
+                }
+
+                Assert.True(cs.Contains("DataGridColumnFilterManager<"), $"{name}.xaml.cs should instantiate DataGridColumnFilterManager<T>.");
+                Assert.True(cs.Contains(".ApplyFilters("), $"{name}.xaml.cs should apply column filters via ApplyFilters.");
+                Assert.True(cs.Contains(".ClearAll()"), $"{name}.xaml.cs should clear column filters via ClearAll().");
+                Assert.True(xaml.Contains("x:Name=\"ClearFiltersButton\""), $"{name}.xaml should define ClearFiltersButton.");
+                Assert.True(cs.Contains("ClearFilters_Click"), $"{name}.xaml.cs should handle ClearFilters_Click.");
+            }
+
+            var siteHealthXaml = File.ReadAllText(Path.Combine(viewsDir, "SiteHealthDashboardView.xaml"));
+            Assert.Contains("SortMemberPath=\"PercentFree\"", siteHealthXaml);
+        }
+
+        [Fact]
+        public void ColumnFilterEngine_FiltersOtherDashboardsNumericAndTextModels()
+        {
+            // 1. DeploymentSummaryRow (Compliance % range)
+            var deployments = new[]
+            {
+                new DeploymentSummaryRow { SoftwareName = "App A", TargetedCount = 100, SuccessCount = 95 }, // 95%
+                new DeploymentSummaryRow { SoftwareName = "App B", TargetedCount = 100, SuccessCount = 40 }, // 40%
+                new DeploymentSummaryRow { SoftwareName = "App C", TargetedCount = 0, SuccessCount = 0 }     // 0%
+            };
+            var depDefs = new Dictionary<string, ColumnFilterDefinition<DeploymentSummaryRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CompliancePercent"] = new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "CompliancePercent",
+                    HeaderText = "Compliance %",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = d => $"{d.CompliancePercent:0.0}%",
+                    NumericSelector = d => d.CompliancePercent,
+                    UnitSuffix = "%"
+                }
+            };
+            var depCrit = new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CompliancePercent"] = new ColumnFilterCriterion
+                {
+                    ColumnKey = "CompliancePercent",
+                    DisplayName = "Compliance %",
+                    Kind = ColumnFilterKind.NumericRange,
+                    MinValue = 90,
+                    MaxValue = 100
+                }
+            };
+            var depFiltered = ColumnFilterEngine.Apply(deployments, depDefs, depCrit);
+            Assert.Single(depFiltered);
+            Assert.Equal("App A", depFiltered[0].SoftwareName);
+
+            // 2. SiteSystemHealthRow (% Free with SQL Auto-Grow, normal %, and N/A)
+            var siteSystems = new[]
+            {
+                new SiteSystemHealthRow { SiteSystem = "DP1", PercentFree = 15, FreeSpaceGb = 30, TotalSpaceGb = 200 },
+                new SiteSystemHealthRow { SiteSystem = "SQL1", PercentFree = -2, FreeSpaceGb = 80, TotalSpaceGb = 100 }, // 80% Auto-Grow
+                new SiteSystemHealthRow { SiteSystem = "DP2", PercentFree = -1, FreeSpaceGb = 0, TotalSpaceGb = 0 }      // N/A -> null
+            };
+            var sysDefs = new Dictionary<string, ColumnFilterDefinition<SiteSystemHealthRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PercentFree"] = new ColumnFilterDefinition<SiteSystemHealthRow>
+                {
+                    ColumnKey = "PercentFree",
+                    HeaderText = "% Free",
+                    Kind = ColumnFilterKind.NumericRange,
+                    AllowTextFilterOnNumeric = true,
+                    TextSelector = s => s.PercentFreeDisplay,
+                    NumericSelector = s => s.PercentFree >= 0
+                        ? (double?)s.PercentFree
+                        : (s.PercentFree == -2 && s.TotalSpaceGb > 0
+                            ? (double?)Math.Round((s.FreeSpaceGb * 100.0) / s.TotalSpaceGb, 1)
+                            : null),
+                    UnitSuffix = "%"
+                }
+            };
+            var sysRangeCrit = new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PercentFree"] = new ColumnFilterCriterion
+                {
+                    ColumnKey = "PercentFree",
+                    DisplayName = "% Free",
+                    Kind = ColumnFilterKind.NumericRange,
+                    MinValue = 0,
+                    MaxValue = 20,
+                    IncludeBlanksInRange = false
+                }
+            };
+            var sysLow = ColumnFilterEngine.Apply(siteSystems, sysDefs, sysRangeCrit);
+            Assert.Single(sysLow);
+            Assert.Equal("DP1", sysLow[0].SiteSystem);
+
+            var sysAutoGrowText = ColumnFilterEngine.Apply(siteSystems, sysDefs, new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PercentFree"] = new ColumnFilterCriterion
+                {
+                    ColumnKey = "PercentFree",
+                    DisplayName = "% Free",
+                    Kind = ColumnFilterKind.NumericRange,
+                    ContainsText = "Auto-Grow"
+                }
+            });
+            Assert.Single(sysAutoGrowText);
+            Assert.Equal("SQL1", sysAutoGrowText[0].SiteSystem);
+
+            // 3. OsServicingReadinessRow (RAM & Free C: GB)
+            var osRows = new[]
+            {
+                new OsServicingReadinessRow { Name = "PC-LOW", TotalRamGb = 8.0, FreeDiskGb = 15.5 },
+                new OsServicingReadinessRow { Name = "PC-OK", TotalRamGb = 16.0, FreeDiskGb = 120.0 }
+            };
+            var osDefs = new Dictionary<string, ColumnFilterDefinition<OsServicingReadinessRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["TotalRamGb"] = new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "TotalRamGb",
+                    HeaderText = "RAM (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = r => r.TotalRamGb?.ToString("0.0") ?? string.Empty,
+                    NumericSelector = r => r.TotalRamGb
+                },
+                ["FreeDiskGb"] = new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "FreeDiskGb",
+                    HeaderText = "Free C: (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = r => r.FreeDiskGb?.ToString("0.0") ?? string.Empty,
+                    NumericSelector = r => r.FreeDiskGb
+                }
+            };
+            var osFiltered = ColumnFilterEngine.Apply(osRows, osDefs, new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["TotalRamGb"] = new ColumnFilterCriterion { ColumnKey = "TotalRamGb", Kind = ColumnFilterKind.NumericRange, MinValue = 16 },
+                ["FreeDiskGb"] = new ColumnFilterCriterion { ColumnKey = "FreeDiskGb", Kind = ColumnFilterKind.NumericRange, MinValue = 64 }
+            });
+            Assert.Single(osFiltered);
+            Assert.Equal("PC-OK", osFiltered[0].Name);
+
+            // 4. DeviceUpdateComplianceRow (Missing Updates count)
+            var updRows = new[]
+            {
+                new DeviceUpdateComplianceRow { DeviceName = "PC-1", MissingCount = 0 },
+                new DeviceUpdateComplianceRow { DeviceName = "PC-2", MissingCount = 7 },
+                new DeviceUpdateComplianceRow { DeviceName = "PC-3", MissingCount = 15 }
+            };
+            var updDefs = new Dictionary<string, ColumnFilterDefinition<DeviceUpdateComplianceRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["MissingCount"] = new ColumnFilterDefinition<DeviceUpdateComplianceRow>
+                {
+                    ColumnKey = "MissingCount",
+                    HeaderText = "Missing Updates",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = r => r.MissingCount.ToString(),
+                    NumericSelector = r => r.MissingCount
+                }
+            };
+            var updFiltered = ColumnFilterEngine.Apply(updRows, updDefs, new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["MissingCount"] = new ColumnFilterCriterion { ColumnKey = "MissingCount", Kind = ColumnFilterKind.NumericRange, MinValue = 5, MaxValue = 10 }
+            });
+            Assert.Single(updFiltered);
+            Assert.Equal("PC-2", updFiltered[0].DeviceName);
         }
     }
 }

@@ -27,6 +27,7 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private List<AdCleanupRow> _allRows = new List<AdCleanupRow>();
         private string? _activeBucketFilter;
+        private readonly DataGridColumnFilterManager<AdCleanupRow> _columnFilterManager;
 
         public AdCleanupDashboardView(
             IActiveDirectoryClient adClient,
@@ -50,8 +51,35 @@ namespace OpenCMTools.UI.Views.Dashboards
             OuDropdown.PlaceholderText = "Select Organizational Unit(s) (blank = entire domain)";
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
 
+            _columnFilterManager = new DataGridColumnFilterManager<AdCleanupRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetBucketFilteredRows,
+                ApplyBucketFilter,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadSelectorsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<AdCleanupRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdDistinguishedName", HeaderText = "AD Distinguished Name", TextSelector = r => r.AdDistinguishedName },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdPasswordLastSet", HeaderText = "AD Password Last Set", TextSelector = r => r.AdPasswordLastSet.HasValue ? r.AdPasswordLastSet.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdOs", HeaderText = "AD OS", TextSelector = r => r.AdOs },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdOsVersion", HeaderText = "AD OS Version", TextSelector = r => r.AdOsVersion },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdCreated", HeaderText = "AD Created", TextSelector = r => r.AdCreated.HasValue ? r.AdCreated.Value.ToString("yyyy-MM-dd") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdLastLogonTimestamp", HeaderText = "AD Last Logon Timestamp", TextSelector = r => r.AdLastLogonTimestamp.HasValue ? r.AdLastLogonTimestamp.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmOperatingSystem", HeaderText = "SCCM Operating System", TextSelector = r => r.SccmOperatingSystem },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonUser", HeaderText = "SCCM Last Logon User", TextSelector = r => r.SccmLastLogonUser },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonDomain", HeaderText = "SCCM Last Logon Domain", TextSelector = r => r.SccmLastLogonDomain },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonTime", HeaderText = "SCCM Last Logon Time", TextSelector = r => r.SccmLastLogonTime.HasValue ? r.SccmLastLogonTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmDomain", HeaderText = "SCCM Domain", TextSelector = r => r.SccmDomain },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmDistinguishedName", HeaderText = "SCCM Distinguished Name", TextSelector = r => r.SccmDistinguishedName },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastCheckInTime", HeaderText = "SCCM Last Check in Time", TextSelector = r => r.SccmLastCheckInTime.HasValue ? r.SccmLastCheckInTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmClientInstalled", HeaderText = "SCCM Client Installed", TextSelector = r => r.SccmClientInstalled.HasValue ? r.SccmClientInstalled.Value.ToString() : string.Empty }
+            };
 
         private async Task LoadSelectorsAsync()
         {
@@ -84,6 +112,9 @@ namespace OpenCMTools.UI.Views.Dashboards
             ScanButton.IsEnabled = false;
             FilterStatusText.Text = "Scanning AD & ConfigMgr...";
             _errors.Clear();
+            _activeBucketFilter = null;
+            PresencePieChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -117,8 +148,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
                 var result = AdCleanupReconciler.Reconcile(adDevices, cmDevices, _errors);
                 _allRows = result.Rows;
-                _activeBucketFilter = null;
-                PresencePieChart.SelectedSliceKey = null;
                 PresencePieChart.Slices = result.ChartSlices;
                 ApplyBucketFilter();
             }
@@ -134,16 +163,40 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyBucketFilter();
         }
 
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _activeBucketFilter = null;
+            PresencePieChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
+            ApplyBucketFilter();
+        }
+
+        private IEnumerable<AdCleanupRow> GetBucketFilteredRows() =>
+            string.IsNullOrEmpty(_activeBucketFilter)
+                ? _allRows
+                : _allRows.Where(r => string.Equals(r.Bucket.ToString(), _activeBucketFilter, StringComparison.OrdinalIgnoreCase));
+
         private void ApplyBucketFilter()
         {
-            var filtered = string.IsNullOrEmpty(_activeBucketFilter)
-                ? _allRows
-                : _allRows.Where(r => string.Equals(r.Bucket.ToString(), _activeBucketFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+            var bucketFiltered = GetBucketFilteredRows();
+            var filtered = _columnFilterManager.ApplyFilters(bucketFiltered);
 
             ResultsGrid.ItemsSource = filtered;
-            FilterStatusText.Text = string.IsNullOrEmpty(_activeBucketFilter)
-                ? $"Showing all {filtered.Count} device(s)"
-                : $"Filtered ({_activeBucketFilter}): {filtered.Count} of {_allRows.Count} device(s)";
+            bool hasFilter = !string.IsNullOrEmpty(_activeBucketFilter) || _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!hasFilter)
+            {
+                FilterStatusText.Text = $"Showing all {filtered.Count} device(s)";
+            }
+            else
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(_activeBucketFilter)) parts.Add(_activeBucketFilter!);
+                var colSummary = _columnFilterManager.GetActiveSummary();
+                if (!string.IsNullOrWhiteSpace(colSummary)) parts.Add(colSummary);
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {filtered.Count} of {_allRows.Count} device(s)";
+            }
         }
 
         private IReadOnlyList<TargetDevice> GetSelectedTargets() =>

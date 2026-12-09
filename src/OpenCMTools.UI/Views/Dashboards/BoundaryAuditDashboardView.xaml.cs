@@ -6,10 +6,12 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -24,6 +26,9 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private BoundaryAuditSnapshot _snapshot = new BoundaryAuditSnapshot();
         private string? _boundaryOverlapFilter;
+        private readonly DataGridColumnFilterManager<BoundaryGroupAuditRow> _groupsFilterManager;
+        private readonly DataGridColumnFilterManager<BoundaryItemRow> _boundariesFilterManager;
+        private readonly DataGridColumnFilterManager<OrphanedBoundaryDeviceRow> _orphanedFilterManager;
 
         public BoundaryAuditDashboardView(
             ISmsProviderClient smsClient,
@@ -42,8 +47,105 @@ namespace OpenCMTools.UI.Views.Dashboards
             ErrorDrawer.Errors = _errors;
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
+            _groupsFilterManager = new DataGridColumnFilterManager<BoundaryGroupAuditRow>(
+                GroupsGrid,
+                BuildGroupFilterDefinitions(),
+                GetSearchFilteredGroups,
+                ApplyFilters,
+                _settings.Theme);
+
+            _boundariesFilterManager = new DataGridColumnFilterManager<BoundaryItemRow>(
+                BoundariesGrid,
+                BuildBoundaryFilterDefinitions(),
+                GetSearchAndSliceFilteredBoundaries,
+                ApplyFilters,
+                _settings.Theme);
+
+            _orphanedFilterManager = new DataGridColumnFilterManager<OrphanedBoundaryDeviceRow>(
+                OrphanedGrid,
+                BuildOrphanedFilterDefinitions(),
+                GetSearchFilteredOrphaned,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<BoundaryGroupAuditRow>> BuildGroupFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<BoundaryGroupAuditRow> { ColumnKey = "GroupName", HeaderText = "Boundary Group", TextSelector = g => g.GroupName },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow> { ColumnKey = "HealthStatus", HeaderText = "Health", TextSelector = g => g.HealthStatus },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow>
+                {
+                    ColumnKey = "MemberCount",
+                    HeaderText = "Boundaries",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = g => g.MemberCount.ToString(),
+                    NumericSelector = g => g.MemberCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0 (Empty)", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = "1-5", Min = 1, Max = 5 },
+                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow>
+                {
+                    ColumnKey = "SiteSystemCount",
+                    HeaderText = "Site Systems",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = g => g.SiteSystemCount.ToString(),
+                    NumericSelector = g => g.SiteSystemCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0 (None)", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = "1", Min = 1, Max = 1 },
+                        new NumericRangePreset { Label = ">= 2", Min = 2, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow> { ColumnKey = "DefaultSiteCode", HeaderText = "Default Site", TextSelector = g => g.DefaultSiteCode },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow> { ColumnKey = "AssignedSiteSystems", HeaderText = "Assigned Site Systems (DP / MP / SUP)", TextSelector = g => g.AssignedSiteSystems },
+                new ColumnFilterDefinition<BoundaryGroupAuditRow> { ColumnKey = "Description", HeaderText = "Description", TextSelector = g => g.Description }
+            };
+
+        private static IReadOnlyList<ColumnFilterDefinition<BoundaryItemRow>> BuildBoundaryFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "DisplayName", HeaderText = "Boundary Name", TextSelector = b => b.DisplayName },
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "BoundaryType", HeaderText = "Type", TextSelector = b => b.BoundaryType },
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "Value", HeaderText = "Value", TextSelector = b => b.Value },
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "OverlapStatus", HeaderText = "Status", TextSelector = b => b.OverlapStatus },
+                new ColumnFilterDefinition<BoundaryItemRow>
+                {
+                    ColumnKey = "GroupCount",
+                    HeaderText = "Groups",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = b => b.GroupCount.ToString(),
+                    NumericSelector = b => b.GroupCount,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "0 (Unassigned)", Min = 0, Max = 0 },
+                        new NumericRangePreset { Label = "1", Min = 1, Max = 1 },
+                        new NumericRangePreset { Label = ">= 2 (Overlap)", Min = 2, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "GroupNames", HeaderText = "Assigned Boundary Group(s)", TextSelector = b => b.GroupNames },
+                new ColumnFilterDefinition<BoundaryItemRow> { ColumnKey = "OverlapDetails", HeaderText = "Overlap / Audit Details", TextSelector = b => b.OverlapDetails }
+            };
+
+        private static IReadOnlyList<ColumnFilterDefinition<OrphanedBoundaryDeviceRow>> BuildOrphanedFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<OrphanedBoundaryDeviceRow> { ColumnKey = "DeviceName", HeaderText = "Device Name", TextSelector = o => o.DeviceName },
+                new ColumnFilterDefinition<OrphanedBoundaryDeviceRow> { ColumnKey = "BoundaryStatus", HeaderText = "Boundary Status", TextSelector = o => o.BoundaryStatus },
+                new ColumnFilterDefinition<OrphanedBoundaryDeviceRow> { ColumnKey = "IpSubnets", HeaderText = "IP Subnet(s)", TextSelector = o => o.IpSubnets },
+                new ColumnFilterDefinition<OrphanedBoundaryDeviceRow> { ColumnKey = "IpAddresses", HeaderText = "IP Address(es)", TextSelector = o => o.IpAddresses },
+                new ColumnFilterDefinition<OrphanedBoundaryDeviceRow> { ColumnKey = "AdSiteName", HeaderText = "AD Site", TextSelector = o => o.AdSiteName }
+            };
 
         private async Task LoadAsync()
         {
@@ -63,10 +165,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                 BoundaryHealthChart.SelectedSliceKey = _boundaryOverlapFilter;
                 BoundaryHealthChart.Slices = _snapshot.BoundaryHealthSlices;
                 ClientCoverageChart.Slices = _snapshot.ClientCoverageSlices;
-
-                GroupsTab.Header = $"Boundary Groups ({_snapshot.BoundaryGroups.Count})";
-                BoundariesTab.Header = $"Boundaries & Overlaps ({_snapshot.Boundaries.Count})";
-                OrphanedTab.Header = $"Uncovered Clients ({_snapshot.OrphanedDevices.Count})";
 
                 foreach (var err in _snapshot.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -112,13 +210,15 @@ namespace OpenCMTools.UI.Views.Dashboards
             BoundaryHealthChart.SelectedSliceKey = null;
             ClientCoverageChart.SelectedSliceKey = null;
             SearchBox.Text = string.Empty;
+            _groupsFilterManager.ClearAll();
+            _boundariesFilterManager.ClearAll();
+            _orphanedFilterManager.ClearAll();
             ApplyFilters();
         }
 
-        private void ApplyFilters()
+        private IEnumerable<BoundaryGroupAuditRow> GetSearchFilteredGroups()
         {
             var q = SearchBox.Text?.Trim();
-
             var groups = _snapshot.BoundaryGroups.AsEnumerable();
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -127,8 +227,12 @@ namespace OpenCMTools.UI.Views.Dashboards
                     g.AssignedSiteSystems.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
                     g.HealthStatus.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
-            GroupsGrid.ItemsSource = groups.ToList();
+            return groups;
+        }
 
+        private IEnumerable<BoundaryItemRow> GetSearchAndSliceFilteredBoundaries()
+        {
+            var q = SearchBox.Text?.Trim();
             var bounds = _snapshot.Boundaries.AsEnumerable();
             if (!string.IsNullOrWhiteSpace(_boundaryOverlapFilter))
             {
@@ -142,8 +246,12 @@ namespace OpenCMTools.UI.Views.Dashboards
                     b.GroupNames.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
                     b.OverlapDetails.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
-            BoundariesGrid.ItemsSource = bounds.ToList();
+            return bounds;
+        }
 
+        private IEnumerable<OrphanedBoundaryDeviceRow> GetSearchFilteredOrphaned()
+        {
+            var q = SearchBox.Text?.Trim();
             var orphaned = _snapshot.OrphanedDevices.AsEnumerable();
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -153,11 +261,47 @@ namespace OpenCMTools.UI.Views.Dashboards
                     o.IpAddresses.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
                     o.AdSiteName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
-            OrphanedGrid.ItemsSource = orphaned.ToList();
+            return orphaned;
+        }
 
-            bool hasFilter = !string.IsNullOrWhiteSpace(_boundaryOverlapFilter) || !string.IsNullOrWhiteSpace(q);
+        private void ApplyFilters()
+        {
+            var q = SearchBox.Text?.Trim();
+
+            var groupsList = _groupsFilterManager.ApplyFilters(GetSearchFilteredGroups());
+            GroupsGrid.ItemsSource = groupsList;
+
+            var boundsList = _boundariesFilterManager.ApplyFilters(GetSearchAndSliceFilteredBoundaries());
+            BoundariesGrid.ItemsSource = boundsList;
+
+            var orphanedList = _orphanedFilterManager.ApplyFilters(GetSearchFilteredOrphaned());
+            OrphanedGrid.ItemsSource = orphanedList;
+
+            GroupsTab.Header = groupsList.Count == _snapshot.BoundaryGroups.Count
+                ? $"Boundary Groups ({_snapshot.BoundaryGroups.Count})"
+                : $"Boundary Groups ({groupsList.Count}/{_snapshot.BoundaryGroups.Count})";
+            BoundariesTab.Header = boundsList.Count == _snapshot.Boundaries.Count
+                ? $"Boundaries & Overlaps ({_snapshot.Boundaries.Count})"
+                : $"Boundaries & Overlaps ({boundsList.Count}/{_snapshot.Boundaries.Count})";
+            OrphanedTab.Header = orphanedList.Count == _snapshot.OrphanedDevices.Count
+                ? $"Uncovered Clients ({_snapshot.OrphanedDevices.Count})"
+                : $"Uncovered Clients ({orphanedList.Count}/{_snapshot.OrphanedDevices.Count})";
+
+            bool hasColFilter = _groupsFilterManager.HasActiveFilters || _boundariesFilterManager.HasActiveFilters || _orphanedFilterManager.HasActiveFilters;
+            bool hasFilter = !string.IsNullOrWhiteSpace(_boundaryOverlapFilter) || !string.IsNullOrWhiteSpace(q) || hasColFilter;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
-            FilterStatusText.Text = $"Groups: {_snapshot.BoundaryGroups.Count}  |  Boundaries: {_snapshot.Boundaries.Count}  |  Covered Clients: {_snapshot.CoveredClients}/{_snapshot.TotalEvaluatedClients}";
+
+            var baseStatus = $"Groups: {groupsList.Count}/{_snapshot.BoundaryGroups.Count}  |  Boundaries: {boundsList.Count}/{_snapshot.Boundaries.Count}  |  Covered Clients: {_snapshot.CoveredClients}/{_snapshot.TotalEvaluatedClients}";
+            var colSummaries = new[]
+            {
+                _groupsFilterManager.GetActiveSummary(),
+                _boundariesFilterManager.GetActiveSummary(),
+                _orphanedFilterManager.GetActiveSummary()
+            }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+
+            FilterStatusText.Text = colSummaries.Count > 0
+                ? $"{baseStatus}  |  Column Filters: {string.Join(" ; ", colSummaries)}"
+                : baseStatus;
         }
 
         private void DispatchOrphaned(string actionKey)

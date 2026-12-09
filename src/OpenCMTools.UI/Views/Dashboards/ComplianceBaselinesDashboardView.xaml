@@ -82,7 +82,7 @@
         <DataGridTextColumn Header="Collection" Binding="{Binding CollectionName}" Width="155" />
         <DataGridTextColumn Header="Compliance State" Binding="{Binding ComplianceState}" Width="120" />
         <DataGridTextColumn Header="Non-Compliant Rule / CI" Binding="{Binding NonCompliantRules}" Width="200" />
-        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="90" />
+        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="100" />
         <DataGridTextColumn Header="Error Description" Binding="{Binding ErrorDescription}" Width="200" />
         <DataGridTextColumn Header="Last Evaluated" Binding="{Binding LastComplianceTime, StringFormat=yyyy-MM-dd HH:mm}" Width="130" />
       </DataGrid.Columns>

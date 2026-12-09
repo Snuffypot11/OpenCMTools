@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
@@ -27,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private string? _readinessFilter;
         private string? _servicingFilter;
         private string? _versionFilter;
+        private readonly DataGridColumnFilterManager<OsServicingReadinessRow> _columnFilterManager;
 
         public OsServicingReadinessDashboardView(
             ISmsProviderClient smsClient,
@@ -46,8 +48,63 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
+            _columnFilterManager = new DataGridColumnFilterManager<OsServicingReadinessRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredRows,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<OsServicingReadinessRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "Name", HeaderText = "Device Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "DisplayVersion", HeaderText = "Feature Version", TextSelector = r => r.DisplayVersion },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "OsBuild", HeaderText = "OS Build", TextSelector = r => r.OsBuild },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "ServicingStatusLabel", HeaderText = "Servicing Status", TextSelector = r => r.ServicingStatusLabel },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "EndOfServicingDate", HeaderText = "EOS Date", TextSelector = r => r.EndOfServicingDate.HasValue ? r.EndOfServicingDate.Value.ToString("yyyy-MM-dd") : string.Empty },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "LifecycleSource", HeaderText = "Lifecycle Source", TextSelector = r => r.LifecycleSource },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "UpgradeReadinessLabel", HeaderText = "Win11 Readiness", TextSelector = r => r.UpgradeReadinessLabel },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "TpmStatus", HeaderText = "TPM", TextSelector = r => r.TpmStatus },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "SecureBootStatus", HeaderText = "Secure Boot", TextSelector = r => r.SecureBootStatus },
+                new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "TotalRamGb",
+                    HeaderText = "RAM (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = r => r.TotalRamGb.HasValue ? r.TotalRamGb.Value.ToString("0.0") : string.Empty,
+                    NumericSelector = r => r.TotalRamGb,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 4 GB", Min = 0, Max = 4 },
+                        new NumericRangePreset { Label = "4-8 GB", Min = 4, Max = 8 },
+                        new NumericRangePreset { Label = "8-16 GB", Min = 8, Max = 16 },
+                        new NumericRangePreset { Label = ">= 16 GB", Min = 16, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "FreeDiskGb",
+                    HeaderText = "Free C: (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = r => r.FreeDiskGb.HasValue ? r.FreeDiskGb.Value.ToString("0.0") : string.Empty,
+                    NumericSelector = r => r.FreeDiskGb,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 20 GB", Min = 0, Max = 20 },
+                        new NumericRangePreset { Label = "< 64 GB", Min = 0, Max = 64 },
+                        new NumericRangePreset { Label = ">= 64 GB", Min = 64, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "BlockerReasons", HeaderText = "Blockers / Notes", TextSelector = r => r.BlockerReasons }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -82,6 +139,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             _readinessFilter = null;
             _servicingFilter = null;
             _versionFilter = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -142,10 +200,11 @@ namespace OpenCMTools.UI.Views.Dashboards
             ReadinessChart.SelectedSliceKey = null;
             ServicingChart.SelectedSliceKey = null;
             VersionChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
         }
 
-        private void ApplyFilters()
+        private IEnumerable<OsServicingReadinessRow> GetPreColumnFilteredRows()
         {
             IEnumerable<OsServicingReadinessRow> q = _allRows;
 
@@ -166,14 +225,24 @@ namespace OpenCMTools.UI.Views.Dashboards
                     r.BlockerReasons.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
-            var filtered = q.ToList();
+            return q;
+        }
+
+        private void ApplyFilters()
+        {
+            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredRows());
             ResultsGrid.ItemsSource = filtered;
 
+            var search = SearchBox.Text?.Trim();
+            var colSummary = _columnFilterManager.GetActiveSummary();
             bool hasFilter = !string.IsNullOrWhiteSpace(_readinessFilter) || !string.IsNullOrWhiteSpace(_servicingFilter) ||
-                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search);
+                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search) ||
+                             _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allRows.Count} device(s)")
                 : $"Showing all {filtered.Count} device(s)";
         }
 
