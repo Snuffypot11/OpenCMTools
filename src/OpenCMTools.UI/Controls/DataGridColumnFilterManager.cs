@@ -21,7 +21,7 @@ namespace OpenCMTools.UI.Controls
         private readonly Dictionary<string, ColumnFilterHeaderControl> _headers = new Dictionary<string, ColumnFilterHeaderControl>(StringComparer.OrdinalIgnoreCase);
         private readonly Func<IEnumerable<T>> _getContextRows;
         private readonly Action _onFiltersChanged;
-        private readonly ThemePreference _theme;
+        private readonly AppThemePreference _theme;
         private readonly Popup _popup;
         private readonly ColumnFilterPopup _popupContent;
 
@@ -32,7 +32,7 @@ namespace OpenCMTools.UI.Controls
             IEnumerable<ColumnFilterDefinition<T>> definitions,
             Func<IEnumerable<T>> getContextRows,
             Action onFiltersChanged,
-            ThemePreference theme)
+            AppThemePreference theme)
         {
             if (grid == null) throw new ArgumentNullException(nameof(grid));
             _getContextRows = getContextRows ?? throw new ArgumentNullException(nameof(getContextRows));
