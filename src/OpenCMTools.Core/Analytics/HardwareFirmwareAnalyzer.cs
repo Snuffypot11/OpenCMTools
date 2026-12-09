@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenCMTools.Core.Models;
 
 namespace OpenCMTools.Core.Analytics
 {
     /// <summary>
     /// Classifies hardware/firmware inventory records (SMBIOS chassis types, VM heuristics,
-    /// UEFI/SecureBoot/TPM status), builds pie chart slices for user-selected dimensions,
-    /// and applies single or cumulative Nested Filtering.
+    /// CPU/Memory/Baseboard/Storage capacities &amp; free space, UEFI/SecureBoot/TPM status),
+    /// builds pie chart slices for user-selected dimensions, and applies single or cumulative Nested Filtering.
     /// </summary>
     public static class HardwareFirmwareAnalyzer
     {
@@ -19,11 +20,27 @@ namespace OpenCMTools.Core.Analytics
             "#F97316", "#64748B"
         };
 
+        private static readonly HashSet<string> BaseboardPlaceholders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "To be filled by O.E.M.",
+            "Default string",
+            "None",
+            "Not Applicable",
+            "N/A",
+            "Base Board",
+            "System Board"
+        };
+
         public static string GetDimensionDisplayName(HardwareAuditDimension dimension) => dimension switch
         {
             HardwareAuditDimension.Chassis => "Chassis",
             HardwareAuditDimension.Manufacturer => "Manufacturer",
             HardwareAuditDimension.Model => "Model",
+            HardwareAuditDimension.Cpu => "CPU",
+            HardwareAuditDimension.MemoryCapacity => "Memory Capacity",
+            HardwareAuditDimension.Baseboard => "Baseboard",
+            HardwareAuditDimension.StorageCapacity => "Storage Capacity",
+            HardwareAuditDimension.StorageFreeHealth => "Storage Free %",
             HardwareAuditDimension.UefiStatus => "UEFI Status",
             HardwareAuditDimension.SecureBootStatus => "Secure Boot Status",
             HardwareAuditDimension.TpmStatus => "TPM Status",
@@ -39,6 +56,11 @@ namespace OpenCMTools.Core.Analytics
                 HardwareAuditDimension.Chassis => row.ChassisType,
                 HardwareAuditDimension.Manufacturer => row.Manufacturer,
                 HardwareAuditDimension.Model => row.Model,
+                HardwareAuditDimension.Cpu => row.Cpu,
+                HardwareAuditDimension.MemoryCapacity => FormatMemoryCapacityBucket(row.MemoryGb),
+                HardwareAuditDimension.Baseboard => row.Baseboard,
+                HardwareAuditDimension.StorageCapacity => FormatStorageCapacityBucket(row.TotalStorageGb),
+                HardwareAuditDimension.StorageFreeHealth => FormatStorageFreeBucket(row.StorageFreePercent),
                 HardwareAuditDimension.UefiStatus => row.UefiStatus,
                 HardwareAuditDimension.SecureBootStatus => row.SecureBootStatus,
                 HardwareAuditDimension.TpmStatus => row.TpmStatus,
@@ -47,6 +69,109 @@ namespace OpenCMTools.Core.Analytics
                 _ => "Unknown"
             };
             return string.IsNullOrWhiteSpace(raw) ? "Unknown" : raw.Trim();
+        }
+
+        public static string NormalizeCpuName(IEnumerable<string>? cpuNames)
+        {
+            if (cpuNames == null) return "Unknown";
+            var cleaned = new List<string>();
+            foreach (var raw in cpuNames)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                var collapsed = Regex.Replace(raw!.Trim(), @"\s+", " ");
+                if (!string.IsNullOrEmpty(collapsed))
+                {
+                    cleaned.Add(collapsed);
+                }
+            }
+
+            if (cleaned.Count == 0) return "Unknown";
+            if (cleaned.Count == 1) return cleaned[0];
+
+            var distinct = cleaned.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (distinct.Count == 1)
+            {
+                return $"{cleaned.Count}x {distinct[0]}";
+            }
+
+            return string.Join(", ", distinct);
+        }
+
+        public static string NormalizeBaseboard(string? product, string? model, string? manufacturer)
+        {
+            static string? Clean(string? candidate)
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) return null;
+                var trimmed = Regex.Replace(candidate!.Trim(), @"\s+", " ");
+                return BaseboardPlaceholders.Contains(trimmed) ? null : trimmed;
+            }
+
+            return Clean(product) ?? Clean(model) ?? Clean(manufacturer) ?? "Unknown";
+        }
+
+        public static string FormatMemoryCapacityBucket(double? memoryGb)
+        {
+            if (!memoryGb.HasValue || memoryGb.Value <= 0) return "Unknown";
+            var gb = memoryGb.Value;
+            if (gb < 3.5) return "< 4 GB";
+            if (gb < 5.0) return "4 GB";
+            if (gb < 7.0) return "6 GB";
+            if (gb < 9.0) return "8 GB";
+            if (gb < 13.0) return "12 GB";
+            if (gb < 17.0) return "16 GB";
+            if (gb < 25.5) return "24 GB";
+            if (gb < 34.0) return "32 GB";
+            if (gb < 50.0) return "48 GB";
+            if (gb < 66.0) return "64 GB";
+            return "> 64 GB";
+        }
+
+        public static string FormatStorageCapacityBucket(double? totalStorageGb)
+        {
+            if (!totalStorageGb.HasValue || totalStorageGb.Value <= 0) return "Unknown";
+            var gb = totalStorageGb.Value;
+            if (gb < 100.0) return "< 100 GB";
+            if (gb < 220.0) return "~128 GB";
+            if (gb < 450.0) return "~256 GB";
+            if (gb < 900.0) return "~512 GB";
+            if (gb < 1800.0) return "~1 TB";
+            return "2 TB+";
+        }
+
+        public static string FormatStorageFreeBucket(double? minFreePercent)
+        {
+            if (!minFreePercent.HasValue) return "Unknown";
+            var pct = minFreePercent.Value;
+            if (pct < 10.0) return "Critical (< 10%)";
+            if (pct < 20.0) return "Low (10-20%)";
+            if (pct < 40.0) return "Moderate (20-40%)";
+            return "Healthy (>= 40%)";
+        }
+
+        public static void PopulateStorageMetrics(HardwareFirmwareAuditRow row, IEnumerable<HardwareStorageDriveInfo>? drives)
+        {
+            if (row == null) return;
+            var valid = (drives ?? Enumerable.Empty<HardwareStorageDriveInfo>())
+                .Where(d => d != null && d.CapacityGb > 0)
+                .OrderBy(d => d.DriveLetter, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            row.StorageDrives = valid;
+            if (valid.Count == 0)
+            {
+                row.TotalStorageGb = null;
+                row.StorageSummary = "Unknown";
+                row.StorageFreePercent = null;
+                row.StorageFreeDisplay = "Unknown";
+                return;
+            }
+
+            row.TotalStorageGb = Math.Round(valid.Sum(d => d.CapacityGb), 1);
+            row.StorageSummary = string.Join(", ", valid.Select(d => $"{d.DriveLetter} {d.CapacityGb:0.#} GB"));
+            row.StorageFreePercent = Math.Round(valid.Min(d => d.FreePercent), 1);
+            row.StorageFreeDisplay = valid.Count == 1
+                ? $"{valid[0].FreePercent:0.#}%"
+                : string.Join(", ", valid.Select(d => $"{d.DriveLetter} {d.FreePercent:0.#}%"));
         }
 
         public static string MapChassisType(IEnumerable<int>? chassisCodes, string? manufacturer, string? model)
@@ -211,6 +336,14 @@ namespace OpenCMTools.Core.Analytics
         private static string PickColor(HardwareAuditDimension dimension, string value, int index)
         {
             if (string.Equals(value, "Unknown", StringComparison.OrdinalIgnoreCase)) return "#64748B";
+            if (dimension == HardwareAuditDimension.StorageFreeHealth)
+            {
+                if (value.StartsWith("Critical", StringComparison.OrdinalIgnoreCase)) return "#EF4444";
+                if (value.StartsWith("Low", StringComparison.OrdinalIgnoreCase)) return "#F59E0B";
+                if (value.StartsWith("Moderate", StringComparison.OrdinalIgnoreCase)) return "#3B82F6";
+                if (value.StartsWith("Healthy", StringComparison.OrdinalIgnoreCase)) return "#10B981";
+            }
+
             if (dimension == HardwareAuditDimension.UefiStatus ||
                 dimension == HardwareAuditDimension.SecureBootStatus ||
                 dimension == HardwareAuditDimension.TpmStatus)

@@ -33,6 +33,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         };
         private readonly Dictionary<HardwareAuditDimension, string> _activeFilters = new Dictionary<HardwareAuditDimension, string>();
         private readonly Dictionary<HardwareAuditDimension, InteractivePieChart> _chartControls = new Dictionary<HardwareAuditDimension, InteractivePieChart>();
+        private readonly DataGridColumnFilterManager<HardwareFirmwareAuditRow> _columnFilterManager;
 
         public HardwareFirmwareAuditDashboardView(
             ISmsProviderClient smsClient,
@@ -52,10 +53,88 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
+            _columnFilterManager = new DataGridColumnFilterManager<HardwareFirmwareAuditRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                () => HardwareFirmwareAnalyzer.ApplyFilters(_allRows, _activeFilters),
+                RefreshChartsAndGrid,
+                _settings.Theme);
+
             RebuildChartStrip();
 
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<HardwareFirmwareAuditRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "DistinguishedName", HeaderText = "Distinguished Name", TextSelector = r => r.DistinguishedName },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Manufacturer", HeaderText = "Manufacturer", TextSelector = r => r.Manufacturer },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Model", HeaderText = "Model", TextSelector = r => r.Model },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "ChassisType", HeaderText = "Chassis Type", TextSelector = r => r.ChassisType },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Cpu", HeaderText = "CPU", TextSelector = r => r.Cpu },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow>
+                {
+                    ColumnKey = "MemoryGb",
+                    HeaderText = "Memory (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = r => r.MemoryGbDisplay,
+                    NumericSelector = r => r.MemoryGb,
+                    UnitSuffix = " GB",
+                    HardMin = 0,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "<= 8 GB", Min = 0, Max = 8 },
+                        new NumericRangePreset { Label = "8-16 GB", Min = 8, Max = 16 },
+                        new NumericRangePreset { Label = ">= 32 GB", Min = 32, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Baseboard", HeaderText = "Baseboard", TextSelector = r => r.Baseboard },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow>
+                {
+                    ColumnKey = "StorageSummary",
+                    HeaderText = "Storage (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    AllowTextFilterOnNumeric = true,
+                    TextSelector = r => r.StorageSummary,
+                    NumericSelector = r => r.TotalStorageGb,
+                    UnitSuffix = " GB",
+                    HardMin = 0,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 128 GB", Min = 0, Max = 128 },
+                        new NumericRangePreset { Label = "128-512 GB", Min = 128, Max = 512 },
+                        new NumericRangePreset { Label = ">= 512 GB", Min = 512, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow>
+                {
+                    ColumnKey = "StorageFreePercent",
+                    HeaderText = "Storage Free (%)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    TextSelector = r => r.StorageFreeDisplay,
+                    NumericSelector = r => r.StorageFreePercent,
+                    UnitSuffix = "%",
+                    HardMin = 0,
+                    HardMax = 100,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 10%", Min = 0, Max = 10 },
+                        new NumericRangePreset { Label = "< 20%", Min = 0, Max = 20 },
+                        new NumericRangePreset { Label = "10-25%", Min = 10, Max = 25 },
+                        new NumericRangePreset { Label = "25-50%", Min = 25, Max = 50 },
+                        new NumericRangePreset { Label = ">= 50%", Min = 50, Max = 100 }
+                    }
+                },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "UefiStatus", HeaderText = "UEFI Status", TextSelector = r => r.UefiStatus },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "SecureBootStatus", HeaderText = "SecureBoot Status", TextSelector = r => r.SecureBootStatus },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "TpmStatus", HeaderText = "TPM Status", TextSelector = r => r.TpmStatus },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "BiosVersion", HeaderText = "BIOS Version", TextSelector = r => r.BiosVersion },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "BiosReleaseDate", HeaderText = "BIOS Date", TextSelector = r => r.BiosReleaseDate.HasValue ? r.BiosReleaseDate.Value.ToString("yyyy-MM-dd") : string.Empty },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "OperatingSystem", HeaderText = "OS", TextSelector = r => r.OperatingSystem },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "OsVersion", HeaderText = "OS Version", TextSelector = r => r.OsVersion }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -88,6 +167,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             ScanButton.Content = "Scanning...";
             _errors.Clear();
             _activeFilters.Clear();
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -140,6 +220,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
         {
             _activeFilters.Clear();
+            _columnFilterManager.ClearAll();
             RefreshChartsAndGrid();
         }
 
@@ -196,25 +277,26 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void RefreshChartsAndGrid()
         {
             bool nested = NestedFilteringCheck.IsChecked == true;
-            var filteredRows = HardwareFirmwareAnalyzer.ApplyFilters(_allRows, _activeFilters);
+            var columnFiltered = _columnFilterManager.ApplyFilters(_allRows);
+            var filteredRows = HardwareFirmwareAnalyzer.ApplyFilters(columnFiltered, _activeFilters);
 
             foreach (var kv in _chartControls)
             {
                 var dim = kv.Key;
                 var chart = kv.Value;
 
-                // When nested filtering is enabled, each chart reflects rows filtered by all OTHER active filters
+                // Each pie chart respects active column filters, plus all OTHER pie filters when Nested Filtering is enabled
                 List<HardwareFirmwareAuditRow> sourceForChart;
                 if (nested && _activeFilters.Count > 0)
                 {
                     var otherFilters = _activeFilters
                         .Where(f => f.Key != dim)
                         .ToDictionary(f => f.Key, f => f.Value);
-                    sourceForChart = HardwareFirmwareAnalyzer.ApplyFilters(_allRows, otherFilters);
+                    sourceForChart = HardwareFirmwareAnalyzer.ApplyFilters(columnFiltered, otherFilters);
                 }
                 else
                 {
-                    sourceForChart = _allRows;
+                    sourceForChart = columnFiltered;
                 }
 
                 chart.SelectedSliceKey = _activeFilters.TryGetValue(dim, out var sel) ? sel : null;
@@ -222,16 +304,26 @@ namespace OpenCMTools.UI.Views.Dashboards
             }
 
             ResultsGrid.ItemsSource = filteredRows;
-            ClearFiltersButton.Visibility = _activeFilters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            bool hasAnyFilter = _activeFilters.Count > 0 || _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasAnyFilter ? Visibility.Visible : Visibility.Collapsed;
 
-            if (_activeFilters.Count == 0)
+            if (!hasAnyFilter)
             {
                 FilterStatusText.Text = $"Showing all {filteredRows.Count} device(s)";
             }
             else
             {
-                var summary = string.Join(" AND ", _activeFilters.Select(kv => $"{HardwareFirmwareAnalyzer.GetDimensionDisplayName(kv.Key)}={kv.Value}"));
-                FilterStatusText.Text = $"Filtered ({summary}): {filteredRows.Count} of {_allRows.Count} device(s)";
+                var parts = new List<string>();
+                if (_activeFilters.Count > 0)
+                {
+                    parts.Add(string.Join(" AND ", _activeFilters.Select(kv => $"{HardwareFirmwareAnalyzer.GetDimensionDisplayName(kv.Key)}={kv.Value}")));
+                }
+                var colSummary = _columnFilterManager.GetActiveSummary();
+                if (!string.IsNullOrWhiteSpace(colSummary))
+                {
+                    parts.Add(colSummary);
+                }
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {filteredRows.Count} of {_allRows.Count} device(s)";
             }
         }
 
@@ -276,6 +368,13 @@ namespace OpenCMTools.UI.Views.Dashboards
                     new CsvColumn<HardwareFirmwareAuditRow>("Manufacturer", r => r.Manufacturer),
                     new CsvColumn<HardwareFirmwareAuditRow>("Model", r => r.Model),
                     new CsvColumn<HardwareFirmwareAuditRow>("Chassis Type", r => r.ChassisType),
+                    new CsvColumn<HardwareFirmwareAuditRow>("CPU", r => r.Cpu),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Memory (GB)", r => r.MemoryGbDisplay),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Baseboard", r => r.Baseboard),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Storage (GB)", r => r.StorageSummary),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Total Storage (GB)", r => r.TotalStorageGb),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Storage Free (%)", r => r.StorageFreeDisplay),
+                    new CsvColumn<HardwareFirmwareAuditRow>("Min Storage Free (%)", r => r.StorageFreePercent),
                     new CsvColumn<HardwareFirmwareAuditRow>("UEFI Status", r => r.UefiStatus),
                     new CsvColumn<HardwareFirmwareAuditRow>("SecureBoot Status", r => r.SecureBootStatus),
                     new CsvColumn<HardwareFirmwareAuditRow>("TPM Status", r => r.TpmStatus),

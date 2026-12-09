@@ -354,11 +354,26 @@ namespace OpenCMTools.Core.Models
         Chassis,
         Manufacturer,
         Model,
+        Cpu,
+        MemoryCapacity,
+        Baseboard,
+        StorageCapacity,
+        StorageFreeHealth,
         UefiStatus,
         SecureBootStatus,
         TpmStatus,
         BiosVersion,
         OsVersion
+    }
+
+    public sealed class HardwareStorageDriveInfo
+    {
+        public string DriveLetter { get; set; } = string.Empty;
+        public double CapacityGb { get; set; }
+        public double FreeGb { get; set; }
+        public double FreePercent => CapacityGb > 0
+            ? Math.Round(Math.Max(0.0, Math.Min(100.0, (FreeGb / CapacityGb) * 100.0)), 1)
+            : 0.0;
     }
 
     public sealed class HardwareFirmwareAuditRow
@@ -369,6 +384,15 @@ namespace OpenCMTools.Core.Models
         public string Manufacturer { get; set; } = "Unknown";
         public string Model { get; set; } = "Unknown";
         public string ChassisType { get; set; } = "Unknown";
+        public string Cpu { get; set; } = "Unknown";
+        public double? MemoryGb { get; set; }
+        public string MemoryGbDisplay => MemoryGb.HasValue && MemoryGb.Value > 0 ? $"{MemoryGb.Value:0.#}" : "Unknown";
+        public string Baseboard { get; set; } = "Unknown";
+        public List<HardwareStorageDriveInfo> StorageDrives { get; set; } = new List<HardwareStorageDriveInfo>();
+        public double? TotalStorageGb { get; set; }
+        public string StorageSummary { get; set; } = "Unknown";
+        public double? StorageFreePercent { get; set; }
+        public string StorageFreeDisplay { get; set; } = "Unknown";
         public string UefiStatus { get; set; } = "Unknown";
         public string SecureBootStatus { get; set; } = "Unknown";
         public string TpmStatus { get; set; } = "Unknown";

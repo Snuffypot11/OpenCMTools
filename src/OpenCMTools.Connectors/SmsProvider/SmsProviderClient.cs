@@ -1435,6 +1435,107 @@ namespace OpenCMTools.Connectors.SmsProvider
             }
             catch { }
 
+            var cpuMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT ResourceID, Name FROM SMS_G_System_PROCESSOR", ct: ct).ConfigureAwait(false);
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    var cpuName = WmiClient.GetString(r, "Name");
+                    if (!string.IsNullOrEmpty(rid) && !string.IsNullOrWhiteSpace(cpuName))
+                    {
+                        if (!cpuMap.TryGetValue(rid, out var list))
+                        {
+                            list = new List<string>();
+                            cpuMap[rid] = list;
+                        }
+                        list.Add(cpuName);
+                    }
+                }
+            }
+            catch { }
+
+            var ramMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT ResourceID, TotalPhysicalMemory FROM SMS_G_System_X86_PC_MEMORY", ct: ct).ConfigureAwait(false);
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    var kb = GetNullableDouble(r, "TotalPhysicalMemory");
+                    if (!string.IsNullOrEmpty(rid) && kb.HasValue && kb.Value > 0)
+                    {
+                        // SMS_G_System_X86_PC_MEMORY.TotalPhysicalMemory is reported in KB
+                        ramMap[rid] = Math.Round(kb.Value / (1024.0 * 1024.0), 1);
+                    }
+                }
+            }
+            catch { }
+
+            var boardMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT ResourceID, Product, Model, Manufacturer FROM SMS_G_System_BASEBOARD", ct: ct).ConfigureAwait(false);
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    if (!string.IsNullOrEmpty(rid))
+                    {
+                        boardMap[rid] = OpenCMTools.Core.Analytics.HardwareFirmwareAnalyzer.NormalizeBaseboard(
+                            WmiClient.GetString(r, "Product"),
+                            WmiClient.GetString(r, "Model"),
+                            WmiClient.GetString(r, "Manufacturer"));
+                    }
+                }
+            }
+            catch { }
+
+            var diskMap = new Dictionary<string, List<HardwareStorageDriveInfo>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT ResourceID, DeviceID, Size, FreeSpace, DriveType FROM SMS_G_System_LOGICAL_DISK WHERE DriveType = 3",
+                    ct: ct).ConfigureAwait(false);
+
+                var seenPerDevice = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    var deviceId = WmiClient.GetString(r, "DeviceID");
+                    var sizeMb = GetNullableDouble(r, "Size");
+                    var freeMb = GetNullableDouble(r, "FreeSpace");
+                    if (string.IsNullOrEmpty(rid) || string.IsNullOrWhiteSpace(deviceId) || !sizeMb.HasValue || sizeMb.Value <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (!seenPerDevice.TryGetValue(rid, out var driveSet))
+                    {
+                        driveSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        seenPerDevice[rid] = driveSet;
+                    }
+                    if (!driveSet.Add(deviceId.Trim())) continue;
+
+                    if (!diskMap.TryGetValue(rid, out var list))
+                    {
+                        list = new List<HardwareStorageDriveInfo>();
+                        diskMap[rid] = list;
+                    }
+
+                    // SMS_G_System_LOGICAL_DISK Size and FreeSpace are in MB
+                    list.Add(new HardwareStorageDriveInfo
+                    {
+                        DriveLetter = deviceId.Trim(),
+                        CapacityGb = Math.Round(sizeMb.Value / 1024.0, 1),
+                        FreeGb = Math.Round(Math.Max(0.0, freeMb ?? 0.0) / 1024.0, 1)
+                    });
+                }
+            }
+            catch { }
+
             var results = new List<HardwareFirmwareAuditRow>();
             foreach (var r in sysRows)
             {
@@ -1447,12 +1548,16 @@ namespace OpenCMTools.Connectors.SmsProvider
                 fwMap.TryGetValue(rid, out var fw);
                 tpmMap.TryGetValue(rid, out var tpm);
                 osMap.TryGetValue(rid, out var os);
+                cpuMap.TryGetValue(rid, out var cpus);
+                bool hasRam = ramMap.TryGetValue(rid, out var ramGb);
+                boardMap.TryGetValue(rid, out var baseboard);
+                diskMap.TryGetValue(rid, out var drives);
 
                 var mfg = OpenCMTools.Core.Analytics.HardwareFirmwareAnalyzer.NormalizeManufacturer(cs.Manufacturer);
                 var model = string.IsNullOrWhiteSpace(cs.Model) ? "Unknown" : cs.Model.Trim();
                 var chassis = OpenCMTools.Core.Analytics.HardwareFirmwareAnalyzer.MapChassisType(chassisCodes, cs.Manufacturer, cs.Model);
 
-                results.Add(new HardwareFirmwareAuditRow
+                var row = new HardwareFirmwareAuditRow
                 {
                     ResourceId = rid,
                     Name = WmiClient.GetString(r, "Name"),
@@ -1460,6 +1565,9 @@ namespace OpenCMTools.Connectors.SmsProvider
                     Manufacturer = mfg,
                     Model = model,
                     ChassisType = chassis,
+                    Cpu = OpenCMTools.Core.Analytics.HardwareFirmwareAnalyzer.NormalizeCpuName(cpus),
+                    MemoryGb = hasRam ? ramGb : (double?)null,
+                    Baseboard = string.IsNullOrWhiteSpace(baseboard) ? "Unknown" : baseboard,
                     UefiStatus = string.IsNullOrWhiteSpace(fw.Uefi) ? "Unknown" : fw.Uefi,
                     SecureBootStatus = string.IsNullOrWhiteSpace(fw.SecureBoot) ? "Unknown" : fw.SecureBoot,
                     TpmStatus = string.IsNullOrWhiteSpace(tpm.Status) ? "Unknown" : tpm.Status,
@@ -1468,7 +1576,10 @@ namespace OpenCMTools.Connectors.SmsProvider
                     BiosReleaseDate = bios.ReleaseDate,
                     OperatingSystem = !string.IsNullOrWhiteSpace(os.Caption) ? os.Caption : WmiClient.GetString(r, "OperatingSystemNameandVersion"),
                     OsVersion = string.IsNullOrWhiteSpace(os.Version) ? "Unknown" : os.Version
-                });
+                };
+
+                OpenCMTools.Core.Analytics.HardwareFirmwareAnalyzer.PopulateStorageMetrics(row, drives);
+                results.Add(row);
             }
 
             return results.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();

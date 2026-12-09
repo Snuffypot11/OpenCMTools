@@ -1,0 +1,106 @@
+<UserControl x:Class="OpenCMTools.UI.Controls.ColumnFilterPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="285">
+  <Border Background="{DynamicResource SurfaceBrush}"
+          BorderBrush="{DynamicResource BorderBrushSubtle}"
+          BorderThickness="1"
+          Padding="10">
+    <StackPanel>
+      <!-- Header -->
+      <DockPanel Margin="0,0,0,8">
+        <TextBlock x:Name="ModeHintText" DockPanel.Dock="Right" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+      </DockPanel>
+
+      <!-- Numeric Range Section (e.g. Storage Free %, Memory GB, Storage GB) -->
+      <StackPanel x:Name="RangeSection" Visibility="Collapsed" Margin="0,0,0,8">
+        <TextBlock Text="Quick Presets" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4" />
+        <WrapPanel x:Name="PresetsPanel" Orientation="Horizontal" Margin="0,0,0,8" />
+
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0">
+            <TextBlock x:Name="MinLabelText" Text="Min" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3" />
+            <TextBox x:Name="MinTextBox" Padding="6,4" KeyDown="InputBox_KeyDown" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2">
+            <TextBlock x:Name="MaxLabelText" Text="Max" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3" />
+            <TextBox x:Name="MaxTextBox" Padding="6,4" KeyDown="InputBox_KeyDown" />
+          </StackPanel>
+        </Grid>
+
+        <CheckBox x:Name="IncludeBlanksCheck"
+                  Content="Include Unknown / Blank values"
+                  FontSize="12"
+                  Margin="0,2,0,0" />
+      </StackPanel>
+
+      <!-- Contains Text Filter -->
+      <StackPanel x:Name="TextSection" Margin="0,0,0,8">
+        <TextBlock x:Name="ContainsLabelText" Text="Contains text" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,3" />
+        <TextBox x:Name="ContainsTextBox" Padding="6,4"
+                 TextChanged="ContainsTextBox_TextChanged"
+                 KeyDown="InputBox_KeyDown" />
+      </StackPanel>
+
+      <!-- Distinct Values Multi-Select Section -->
+      <StackPanel x:Name="ValuesSection" Margin="0,0,0,8">
+        <DockPanel Margin="0,0,0,4">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="All" Style="{DynamicResource StandardButton}" Padding="7,1" MinHeight="22" FontSize="11" Margin="0,0,4,0" Click="SelectAll_Click" />
+            <Button Content="None" Style="{DynamicResource StandardButton}" Padding="7,1" MinHeight="22" FontSize="11" Click="SelectNone_Click" />
+          </StackPanel>
+          <TextBlock Text="Values" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        </DockPanel>
+
+        <Border Background="{DynamicResource AppBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushSubtle}"
+                BorderThickness="1"
+                Padding="4">
+          <ScrollViewer MaxHeight="195" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="ValuesList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <CheckBox Content="{Binding DisplayText}"
+                            IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            Margin="3,3"
+                            FontSize="12" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+
+        <TextBlock x:Name="OverflowHintText"
+                   Visibility="Collapsed"
+                   FontSize="11"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   Margin="0,4,0,0" />
+      </StackPanel>
+
+      <!-- Validation Error -->
+      <TextBlock x:Name="ValidationText"
+                 Visibility="Collapsed"
+                 TextWrapping="Wrap"
+                 FontSize="11.5"
+                 Foreground="{DynamicResource DangerBrush}"
+                 Margin="0,0,0,8" />
+
+      <!-- Footer Action Buttons -->
+      <DockPanel>
+        <Button Content="Clear" DockPanel.Dock="Left" Style="{DynamicResource StandardButton}" Padding="10,4" Click="Clear_Click" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Content="Cancel" Style="{DynamicResource StandardButton}" Padding="10,4" Margin="0,0,6,0" Click="Cancel_Click" />
+          <Button Content="Apply" Style="{DynamicResource PrimaryButton}" Padding="12,4" Click="Apply_Click" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

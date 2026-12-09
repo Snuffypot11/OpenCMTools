@@ -80,14 +80,19 @@
         <DataGridTextColumn Header="Distinguished Name" Binding="{Binding DistinguishedName}" Width="240" />
         <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="115" />
         <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="155" />
-        <DataGridTextColumn Header="Chassis Type" Binding="{Binding ChassisType}" Width="110" />
-        <DataGridTextColumn Header="UEFI Status" Binding="{Binding UefiStatus}" Width="95" />
-        <DataGridTextColumn Header="SecureBoot Status" Binding="{Binding SecureBootStatus}" Width="115" />
+        <DataGridTextColumn Header="Chassis Type" Binding="{Binding ChassisType}" Width="115" />
+        <DataGridTextColumn Header="CPU" Binding="{Binding Cpu}" Width="190" />
+        <DataGridTextColumn Header="Memory (GB)" Binding="{Binding MemoryGbDisplay}" SortMemberPath="MemoryGb" Width="115" />
+        <DataGridTextColumn Header="Baseboard" Binding="{Binding Baseboard}" Width="150" />
+        <DataGridTextColumn Header="Storage (GB)" Binding="{Binding StorageSummary}" SortMemberPath="TotalStorageGb" Width="165" />
+        <DataGridTextColumn Header="Storage Free (%)" Binding="{Binding StorageFreeDisplay}" SortMemberPath="StorageFreePercent" Width="135" />
+        <DataGridTextColumn Header="UEFI Status" Binding="{Binding UefiStatus}" Width="110" />
+        <DataGridTextColumn Header="SecureBoot Status" Binding="{Binding SecureBootStatus}" Width="140" />
         <DataGridTextColumn Header="TPM Status" Binding="{Binding TpmStatus}" Width="125" />
         <DataGridTextColumn Header="BIOS Version" Binding="{Binding BiosVersion}" Width="140" />
-        <DataGridTextColumn Header="BIOS Date" Binding="{Binding BiosReleaseDate, StringFormat=yyyy-MM-dd}" Width="95" />
+        <DataGridTextColumn Header="BIOS Date" Binding="{Binding BiosReleaseDate, StringFormat=yyyy-MM-dd}" Width="105" />
         <DataGridTextColumn Header="OS" Binding="{Binding OperatingSystem}" Width="165" />
-        <DataGridTextColumn Header="OS Version" Binding="{Binding OsVersion}" Width="105" />
+        <DataGridTextColumn Header="OS Version" Binding="{Binding OsVersion}" Width="115" />
       </DataGrid.Columns>
     </DataGrid>
 

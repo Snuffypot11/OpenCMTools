@@ -1,0 +1,33 @@
+<UserControl x:Class="OpenCMTools.UI.Controls.ColumnFilterHeaderControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Stretch">
+  <DockPanel LastChildFill="True">
+    <Button x:Name="FilterButton"
+            DockPanel.Dock="Right"
+            Width="18"
+            Height="18"
+            Margin="6,0,0,0"
+            Padding="0"
+            Background="Transparent"
+            BorderThickness="1"
+            BorderBrush="Transparent"
+            Cursor="Hand"
+            VerticalAlignment="Center"
+            Focusable="False"
+            ToolTip="Filter column"
+            Click="FilterButton_Click">
+      <Path x:Name="FilterIconPath"
+            Width="10"
+            Height="10"
+            Stretch="Uniform"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Data="M1,2 L9,2 L6,5.5 L6,9 L4,8 L4,5.5 Z"
+            Fill="{DynamicResource SecondaryTextBrush}" />
+    </Button>
+    <TextBlock x:Name="TitleText"
+               VerticalAlignment="Center"
+               TextTrimming="CharacterEllipsis" />
+  </DockPanel>
+</UserControl>

@@ -2,7 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Select Charts"
-        Width="340" Height="370"
+        Width="360"
+        MinHeight="320"
+        MaxHeight="560"
+        SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}">
@@ -12,12 +15,15 @@
       <Button Content="Cancel" Width="85" Style="{DynamicResource StandardButton}" IsCancel="True" />
     </StackPanel>
 
-    <StackPanel>
+    <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="Select Charts to Display" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
       <TextBlock x:Name="SubtitleText"
                  Text="Choose which hardware and firmware breakdown charts appear above the results table."
-                 FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" />
-      <StackPanel x:Name="CheckboxesPanel" />
+                 FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" />
     </StackPanel>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="CheckboxesPanel" />
+    </ScrollViewer>
   </DockPanel>
 </Window>
