@@ -41,18 +41,7 @@
       <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
         <Button x:Name="ScanButton" Content="Scan" Width="85" Style="{DynamicResource PrimaryButton}" Click="Scan_Click" />
         <Border Width="1" Background="{DynamicResource BorderBrushSubtle}" Margin="10,3" />
-        <Button Content="Select Charts" Style="{DynamicResource StandardButton}" Margin="0,0,10,0" Click="SelectCharts_Click" />
-        <CheckBox x:Name="NestedFilteringCheck"
-                  Content="Nested Filtering"
-                  VerticalAlignment="Center"
-                  Checked="NestedFiltering_Changed"
-                  Unchecked="NestedFiltering_Changed" />
-        <Button x:Name="ClearFiltersButton"
-                Content="Clear Filters"
-                Margin="10,0,0,0"
-                Visibility="Collapsed"
-                Style="{DynamicResource StandardButton}"
-                Click="ClearFilters_Click" />
+        <Button Content="Select Charts" Style="{DynamicResource StandardButton}" Click="SelectCharts_Click" />
       </StackPanel>
     </Grid>
 
@@ -98,6 +87,7 @@
 
     <DockPanel Grid.Row="4">
       <Button Content="Export to CSV" DockPanel.Dock="Right" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      <Button x:Name="ClearFiltersButton" Content="Clear Filters" DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <TextBlock x:Name="FilterStatusText" DockPanel.Dock="Right" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
     </DockPanel>

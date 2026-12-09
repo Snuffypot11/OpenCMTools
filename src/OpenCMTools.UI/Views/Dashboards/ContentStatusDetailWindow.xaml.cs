@@ -60,7 +60,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "SiteCode", HeaderText = "Site", TextSelector = r => r.SiteCode },
                 new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "StatusLabel", HeaderText = "Status", TextSelector = r => r.StatusLabel },
                 new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "MessageId", HeaderText = "Msg ID", TextSelector = r => r.MessageId.ToString() },
-                new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "LastUpdateDate", HeaderText = "Last Update", TextSelector = r => r.LastUpdateDate.HasValue ? r.LastUpdateDate.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "LastUpdateDate", HeaderText = "Last Update", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastUpdateDate },
                 new ColumnFilterDefinition<ContentDpStatusDetail> { ColumnKey = "MessageSummary", HeaderText = "Message Summary", TextSelector = r => r.MessageSummary }
             };
 

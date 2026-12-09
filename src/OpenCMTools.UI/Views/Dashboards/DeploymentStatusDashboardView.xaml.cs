@@ -71,13 +71,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.TargetedCount.ToString(),
-                    NumericSelector = r => r.TargetedCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 50", Min = 50, Max = null },
-                        new NumericRangePreset { Label = ">= 250", Min = 250, Max = null }
-                    }
+                    NumericSelector = r => r.TargetedCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -86,13 +80,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.SuccessCount.ToString(),
-                    NumericSelector = r => r.SuccessCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 50", Min = 50, Max = null }
-                    }
+                    NumericSelector = r => r.SuccessCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -101,13 +89,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.InProgressCount.ToString(),
-                    NumericSelector = r => r.InProgressCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = r => r.InProgressCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -116,13 +98,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.ErrorCount.ToString(),
-                    NumericSelector = r => r.ErrorCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = r => r.ErrorCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -131,13 +107,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.RequirementsNotMetCount.ToString(),
-                    NumericSelector = r => r.RequirementsNotMetCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = r => r.RequirementsNotMetCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -146,13 +116,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.UnknownCount.ToString(),
-                    NumericSelector = r => r.UnknownCount,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = r => r.UnknownCount
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow>
                 {
@@ -164,13 +128,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     UnitSuffix = "%",
                     TextSelector = r => $"{r.CompliancePercent:0.0}%",
                     NumericSelector = r => r.CompliancePercent,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "< 50%", Min = 0, Max = 50 },
-                        new NumericRangePreset { Label = "50-90%", Min = 50, Max = 90 },
-                        new NumericRangePreset { Label = ">= 90%", Min = 90, Max = 100 },
-                        new NumericRangePreset { Label = "100%", Min = 100, Max = 100 }
-                    }
+                    RangePresets = ColumnFilterPresets.DeploymentCompliancePercent()
                 },
                 new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "DeploymentId", HeaderText = "Deployment ID", TextSelector = r => r.DeploymentId }
             };
@@ -191,11 +149,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 var snap = await _smsClient.GetDeploymentStatusSnapshotAsync(_smsServer, _siteCode);
                 _allDeployments = snap.Deployments;
-
-                HealthChart.SelectedSliceKey = _healthFilter;
-                TypeChart.SelectedSliceKey = _typeSliceFilter;
-                HealthChart.Slices = snap.HealthSlices;
-                TypeChart.Slices = snap.TypeSlices;
 
                 foreach (var err in snap.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -252,7 +205,20 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void ApplyFilters()
         {
             var comboType = (TypeFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
-            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredDeployments());
+            var effectiveType = !string.IsNullOrWhiteSpace(_typeSliceFilter) ? _typeSliceFilter : comboType;
+
+            var searchAndCol = _columnFilterManager.ApplyFilters(
+                DeploymentStatusAnalyzer.Filter(_allDeployments, null, null, SearchBox.Text));
+
+            HealthChart.SelectedSliceKey = _healthFilter;
+            HealthChart.Slices = DeploymentStatusAnalyzer.BuildHealthSlices(
+                DeploymentStatusAnalyzer.Filter(searchAndCol, effectiveType, null, null));
+
+            TypeChart.SelectedSliceKey = _typeSliceFilter;
+            TypeChart.Slices = DeploymentStatusAnalyzer.BuildTypeSlices(
+                DeploymentStatusAnalyzer.Filter(searchAndCol, null, _healthFilter, null));
+
+            var filtered = DeploymentStatusAnalyzer.Filter(searchAndCol, effectiveType, _healthFilter, null);
             DeploymentsGrid.ItemsSource = filtered;
 
             var colSummary = _columnFilterManager.GetActiveSummary();

@@ -118,75 +118,83 @@ namespace OpenCMTools.Core.Analytics
                 });
             }
 
-            var keySlices = new List<PieSliceData>
+            return new BitLockerComplianceScanResult
+            {
+                Rows = rows,
+                KeyStorageSlices = BuildKeyStorageSlices(rows),
+                UnifiedComplianceSlices = BuildUnifiedComplianceSlices(rows)
+            };
+        }
+
+        public static List<PieSliceData> BuildKeyStorageSlices(IEnumerable<BitLockerComplianceRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<BitLockerComplianceRow>()).ToList();
+            return new List<PieSliceData>
             {
                 new PieSliceData
                 {
                     Key = BitLockerKeyStorageBucket.None.ToString(),
                     Label = "Computers without stored keys",
-                    Value = rows.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.None),
+                    Value = list.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.None),
                     ColorHex = "#EF4444"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerKeyStorageBucket.ActiveDirectory.ToString(),
                     Label = "Computers with keys stored in AD",
-                    Value = rows.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.ActiveDirectory),
+                    Value = list.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.ActiveDirectory),
                     ColorHex = "#F59E0B"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerKeyStorageBucket.ConfigMgr.ToString(),
                     Label = "Computers with keys stored in ConfigMgr",
-                    Value = rows.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.ConfigMgr),
+                    Value = list.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.ConfigMgr),
                     ColorHex = "#A855F7"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerKeyStorageBucket.MultipleLocations.ToString(),
                     Label = "Computers with keys stored in multiple locations",
-                    Value = rows.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.MultipleLocations),
+                    Value = list.Count(r => r.KeyStorageBucket == BitLockerKeyStorageBucket.MultipleLocations),
                     ColorHex = "#3B82F6"
                 }
             };
+        }
 
-            var compSlices = new List<PieSliceData>
+        public static List<PieSliceData> BuildUnifiedComplianceSlices(IEnumerable<BitLockerComplianceRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<BitLockerComplianceRow>()).ToList();
+            return new List<PieSliceData>
             {
                 new PieSliceData
                 {
                     Key = BitLockerUnifiedComplianceState.CmCompliant.ToString(),
                     Label = "CM Compliant",
-                    Value = rows.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.CmCompliant),
+                    Value = list.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.CmCompliant),
                     ColorHex = "#A855F7"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerUnifiedComplianceState.EncryptedUnmanaged.ToString(),
                     Label = "Encrypted (Unmanaged)",
-                    Value = rows.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.EncryptedUnmanaged),
+                    Value = list.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.EncryptedUnmanaged),
                     ColorHex = "#14B8A6"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerUnifiedComplianceState.NonCompliant.ToString(),
                     Label = "Non-Compliant",
-                    Value = rows.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.NonCompliant),
+                    Value = list.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.NonCompliant),
                     ColorHex = "#EF4444"
                 },
                 new PieSliceData
                 {
                     Key = BitLockerUnifiedComplianceState.Unknown.ToString(),
                     Label = "Unknown",
-                    Value = rows.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.Unknown),
+                    Value = list.Count(r => r.UnifiedComplianceState == BitLockerUnifiedComplianceState.Unknown),
                     ColorHex = "#475569"
                 }
-            };
-
-            return new BitLockerComplianceScanResult
-            {
-                Rows = rows,
-                KeyStorageSlices = keySlices,
-                UnifiedComplianceSlices = compSlices
             };
         }
 

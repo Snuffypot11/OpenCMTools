@@ -8,7 +8,8 @@ namespace OpenCMTools.Core.Analytics
     public enum ColumnFilterKind
     {
         TextAndValues,
-        NumericRange
+        NumericRange,
+        DateRange
     }
 
     public sealed class NumericRangePreset
@@ -16,6 +17,17 @@ namespace OpenCMTools.Core.Analytics
         public string Label { get; set; } = string.Empty;
         public double? Min { get; set; }
         public double? Max { get; set; }
+        public bool MinExclusive { get; set; }
+        public bool MaxExclusive { get; set; }
+    }
+
+    public sealed class DateRangePreset
+    {
+        public string Label { get; set; } = string.Empty;
+        public int? FromOffsetDays { get; set; }
+        public int? ToOffsetDays { get; set; }
+        public bool FromExclusive { get; set; }
+        public bool ToExclusive { get; set; }
     }
 
     public sealed class ColumnFilterDefinition<T>
@@ -25,12 +37,14 @@ namespace OpenCMTools.Core.Analytics
         public ColumnFilterKind Kind { get; set; } = ColumnFilterKind.TextAndValues;
         public Func<T, string?> TextSelector { get; set; } = _ => string.Empty;
         public Func<T, double?>? NumericSelector { get; set; }
+        public Func<T, DateTime?>? DateSelector { get; set; }
         public bool AllowTextFilterOnNumeric { get; set; }
         public string? TextFilterLabel { get; set; }
         public string UnitSuffix { get; set; } = string.Empty;
         public double? HardMin { get; set; }
         public double? HardMax { get; set; }
         public List<NumericRangePreset> RangePresets { get; set; } = new List<NumericRangePreset>();
+        public List<DateRangePreset> DatePresets { get; set; } = new List<DateRangePreset>();
     }
 
     public sealed class ColumnFilterCriterion
@@ -43,13 +57,21 @@ namespace OpenCMTools.Core.Analytics
         public HashSet<string> SelectedValues { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public double? MinValue { get; set; }
         public double? MaxValue { get; set; }
+        public bool MinExclusive { get; set; }
+        public bool MaxExclusive { get; set; }
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
+        public bool FromDateExclusive { get; set; }
+        public bool ToDateExclusive { get; set; }
         public bool IncludeBlanksInRange { get; set; }
 
         public bool IsActive =>
             !string.IsNullOrWhiteSpace(ContainsText) ||
             SelectedValues.Count > 0 ||
             MinValue.HasValue ||
-            MaxValue.HasValue;
+            MaxValue.HasValue ||
+            FromDate.HasValue ||
+            ToDate.HasValue;
 
         public string FormatSummary()
         {
@@ -60,15 +82,59 @@ namespace OpenCMTools.Core.Analytics
                 var maxStr = MaxValue.HasValue ? $"{MaxValue.Value.ToString("0.##", CultureInfo.InvariantCulture)}{UnitSuffix}" : string.Empty;
                 if (MinValue.HasValue && MaxValue.HasValue)
                 {
-                    parts.Add($"{DisplayName}: {minStr}-{maxStr}");
+                    if (!MinExclusive && !MaxExclusive && Math.Abs(MinValue.Value - MaxValue.Value) < 1e-9)
+                    {
+                        parts.Add($"{DisplayName} = {minStr}");
+                    }
+                    else if (!MinExclusive && !MaxExclusive)
+                    {
+                        parts.Add($"{DisplayName}: {minStr}-{maxStr}");
+                    }
+                    else
+                    {
+                        var minOp = MinExclusive ? ">" : ">=";
+                        var maxOp = MaxExclusive ? "<" : "<=";
+                        parts.Add($"{DisplayName}: {minOp}{minStr} & {maxOp}{maxStr}");
+                    }
                 }
                 else if (MinValue.HasValue)
                 {
-                    parts.Add($"{DisplayName} >= {minStr}");
+                    parts.Add($"{DisplayName} {(MinExclusive ? ">" : ">=")} {minStr}");
                 }
                 else
                 {
-                    parts.Add($"{DisplayName} <= {maxStr}");
+                    parts.Add($"{DisplayName} {(MaxExclusive ? "<" : "<=")} {maxStr}");
+                }
+            }
+
+            if (Kind == ColumnFilterKind.DateRange && (FromDate.HasValue || ToDate.HasValue))
+            {
+                var fromStr = FromDate.HasValue ? FromDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty;
+                var toStr = ToDate.HasValue ? ToDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty;
+                if (FromDate.HasValue && ToDate.HasValue)
+                {
+                    if (!FromDateExclusive && !ToDateExclusive && FromDate.Value.Date == ToDate.Value.Date)
+                    {
+                        parts.Add($"{DisplayName} = {fromStr}");
+                    }
+                    else if (!FromDateExclusive && !ToDateExclusive)
+                    {
+                        parts.Add($"{DisplayName}: {fromStr} to {toStr}");
+                    }
+                    else
+                    {
+                        var fromOp = FromDateExclusive ? ">" : ">=";
+                        var toOp = ToDateExclusive ? "<" : "<=";
+                        parts.Add($"{DisplayName}: {fromOp}{fromStr} & {toOp}{toStr}");
+                    }
+                }
+                else if (FromDate.HasValue)
+                {
+                    parts.Add($"{DisplayName} {(FromDateExclusive ? ">" : ">=")} {fromStr}");
+                }
+                else
+                {
+                    parts.Add($"{DisplayName} {(ToDateExclusive ? "<" : "<=")} {toStr}");
                 }
             }
 
@@ -92,7 +158,7 @@ namespace OpenCMTools.Core.Analytics
 
     /// <summary>
     /// Reusable Excel-style per-column filtering engine supporting text contains, multi-select distinct values,
-    /// and numeric range filtering (min/max + presets) across any dashboard table model.
+    /// numeric range filtering (exact &gt;/&gt;= and &lt;/&lt;= + presets), and date range filtering (Before/After/Between + presets).
     /// </summary>
     public static class ColumnFilterEngine
     {
@@ -169,8 +235,14 @@ namespace OpenCMTools.Core.Analytics
                     }
                     else
                     {
-                        if (crit.MinValue.HasValue && val.Value < crit.MinValue.Value) return false;
-                        if (crit.MaxValue.HasValue && val.Value > crit.MaxValue.Value) return false;
+                        if (crit.MinValue.HasValue)
+                        {
+                            if (crit.MinExclusive ? val.Value <= crit.MinValue.Value : val.Value < crit.MinValue.Value) return false;
+                        }
+                        if (crit.MaxValue.HasValue)
+                        {
+                            if (crit.MaxExclusive ? val.Value >= crit.MaxValue.Value : val.Value > crit.MaxValue.Value) return false;
+                        }
                     }
                 }
 
@@ -180,6 +252,32 @@ namespace OpenCMTools.Core.Analytics
                     if (txt.IndexOf(crit.ContainsText.Trim(), StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         return false;
+                    }
+                }
+
+                return true;
+            }
+
+            if (crit.Kind == ColumnFilterKind.DateRange)
+            {
+                if (crit.FromDate.HasValue || crit.ToDate.HasValue)
+                {
+                    var dt = def.DateSelector?.Invoke(row);
+                    if (!dt.HasValue)
+                    {
+                        return crit.IncludeBlanksInRange;
+                    }
+
+                    var d = dt.Value.Date;
+                    if (crit.FromDate.HasValue)
+                    {
+                        var f = crit.FromDate.Value.Date;
+                        if (crit.FromDateExclusive ? d <= f : d < f) return false;
+                    }
+                    if (crit.ToDate.HasValue)
+                    {
+                        var t = crit.ToDate.Value.Date;
+                        if (crit.ToDateExclusive ? d >= t : d > t) return false;
                     }
                 }
 
@@ -245,5 +343,59 @@ namespace OpenCMTools.Core.Analytics
                 .ToList();
             return string.Join(" AND ", parts);
         }
+    }
+
+    public static class ColumnFilterPresets
+    {
+        public static List<DateRangePreset> OlderThanAgeDays() => new List<DateRangePreset>
+        {
+            new DateRangePreset { Label = "Older than 7d", ToOffsetDays = -7, ToExclusive = true },
+            new DateRangePreset { Label = "Older than 14d", ToOffsetDays = -14, ToExclusive = true },
+            new DateRangePreset { Label = "Older than 28d", ToOffsetDays = -28, ToExclusive = true },
+            new DateRangePreset { Label = "Older than 90d", ToOffsetDays = -90, ToExclusive = true }
+        };
+
+        public static List<DateRangePreset> LapsExpiration() => new List<DateRangePreset>
+        {
+            new DateRangePreset { Label = "Expired", ToOffsetDays = 0, ToExclusive = true },
+            new DateRangePreset { Label = "Next 7d", FromOffsetDays = 0, ToOffsetDays = 7 },
+            new DateRangePreset { Label = "Next 14d", FromOffsetDays = 0, ToOffsetDays = 14 },
+            new DateRangePreset { Label = "Next 30d", FromOffsetDays = 0, ToOffsetDays = 30 }
+        };
+
+        public static List<DateRangePreset> EosServicing() => new List<DateRangePreset>
+        {
+            new DateRangePreset { Label = "Past EOS", ToOffsetDays = 0, ToExclusive = true },
+            new DateRangePreset { Label = "Next 90d", FromOffsetDays = 0, ToOffsetDays = 90 },
+            new DateRangePreset { Label = "Next 180d", FromOffsetDays = 0, ToOffsetDays = 180 }
+        };
+
+        public static List<NumericRangePreset> MemoryGb() => new List<NumericRangePreset>
+        {
+            new NumericRangePreset { Label = "< 4 GB", Max = 4, MaxExclusive = true },
+            new NumericRangePreset { Label = "4-8 GB", Min = 4, Max = 8 },
+            new NumericRangePreset { Label = "8-16 GB", Min = 8, Max = 16 },
+            new NumericRangePreset { Label = "16-32 GB", Min = 16, Max = 32 },
+            new NumericRangePreset { Label = ">= 32 GB", Min = 32 }
+        };
+
+        public static List<NumericRangePreset> FreePercent() => new List<NumericRangePreset>
+        {
+            new NumericRangePreset { Label = "< 10%", Max = 10, MaxExclusive = true },
+            new NumericRangePreset { Label = "< 20%", Max = 20, MaxExclusive = true },
+            new NumericRangePreset { Label = "20-50%", Min = 20, Max = 50 },
+            new NumericRangePreset { Label = ">= 50%", Min = 50 }
+        };
+
+        public static List<NumericRangePreset> DeploymentCompliancePercent() => new List<NumericRangePreset>
+        {
+            new NumericRangePreset { Label = "< 10%", Max = 10, MaxExclusive = true },
+            new NumericRangePreset { Label = "< 20%", Max = 20, MaxExclusive = true },
+            new NumericRangePreset { Label = "20-50%", Min = 20, Max = 50 },
+            new NumericRangePreset { Label = "50-80%", Min = 50, Max = 80 },
+            new NumericRangePreset { Label = "> 80%", Min = 80, MinExclusive = true },
+            new NumericRangePreset { Label = "> 90%", Min = 90, MinExclusive = true },
+            new NumericRangePreset { Label = "100%", Min = 100, Max = 100 }
+        };
     }
 }

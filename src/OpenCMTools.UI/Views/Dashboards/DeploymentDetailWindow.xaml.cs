@@ -60,7 +60,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "ErrorCodeHex", HeaderText = "Error Hex", TextSelector = r => r.ErrorCodeHex },
                 new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "ErrorDescription", HeaderText = "Error Description", TextSelector = r => r.ErrorDescription },
                 new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "LastStepName", HeaderText = "Last TS Step", TextSelector = r => r.LastStepName },
-                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "LastMessageTime", HeaderText = "Last Message", TextSelector = r => r.LastMessageTime.HasValue ? r.LastMessageTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "LastMessageTime", HeaderText = "Last Message", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastMessageTime },
                 new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "StatusDescription", HeaderText = "Status Details", TextSelector = r => r.StatusDescription }
             };
 

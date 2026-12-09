@@ -68,31 +68,47 @@ namespace OpenCMTools.Core.Analytics
                 .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            result.HealthStatusSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Healthy", Label = "Healthy", Value = result.Rows.Count(r => r.HealthBucket == ClientHealthBucket.Healthy), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Unhealthy", Label = "Unhealthy / Stale", Value = result.Rows.Count(r => r.HealthBucket == ClientHealthBucket.Unhealthy), ColorHex = "#F56565" },
-                new PieSliceData { Key = "Inactive", Label = "Inactive", Value = result.Rows.Count(r => r.HealthBucket == ClientHealthBucket.Inactive), ColorHex = "#ED8936" },
-                new PieSliceData { Key = "No Client", Label = "No Client", Value = result.Rows.Count(r => r.HealthBucket == ClientHealthBucket.NoClient), ColorHex = "#A0AEC0" },
-                new PieSliceData { Key = "Obsolete", Label = "Obsolete", Value = result.Rows.Count(r => r.HealthBucket == ClientHealthBucket.Obsolete), ColorHex = "#805AD5" }
-            }.Where(s => s.Value > 0).ToList();
-
-            result.ClientCheckSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Passed", Label = "Passed", Value = result.Rows.Count(r => string.Equals(r.ClientCheckResult, "Passed", StringComparison.OrdinalIgnoreCase)), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Failed", Label = "Failed", Value = result.Rows.Count(r => string.Equals(r.ClientCheckResult, "Failed", StringComparison.OrdinalIgnoreCase)), ColorHex = "#F56565" },
-                new PieSliceData { Key = "No Result", Label = "No Result", Value = result.Rows.Count(r => string.Equals(r.ClientCheckResult, "No Result", StringComparison.OrdinalIgnoreCase)), ColorHex = "#CBD5E0" }
-            }.Where(s => s.Value > 0).ToList();
-
-            result.VersionCurrencySlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Current", Label = "Current Version", Value = result.Rows.Count(r => r.VersionStatus == "Current"), ColorHex = "#3182CE" },
-                new PieSliceData { Key = "Outdated", Label = "Outdated Version", Value = result.Rows.Count(r => r.VersionStatus == "Outdated"), ColorHex = "#ECC94B" },
-                new PieSliceData { Key = "No Client", Label = "No Client", Value = result.Rows.Count(r => r.VersionStatus == "No Client"), ColorHex = "#A0AEC0" },
-                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = result.Rows.Count(r => r.VersionStatus == "Unknown"), ColorHex = "#CBD5E0" }
-            }.Where(s => s.Value > 0).ToList();
+            result.HealthStatusSlices = BuildHealthStatusSlices(result.Rows);
+            result.ClientCheckSlices = BuildClientCheckSlices(result.Rows);
+            result.VersionCurrencySlices = BuildVersionCurrencySlices(result.Rows);
 
             return result;
+        }
+
+        public static List<PieSliceData> BuildHealthStatusSlices(IEnumerable<ClientHealthRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<ClientHealthRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Healthy", Label = "Healthy", Value = list.Count(r => r.HealthBucket == ClientHealthBucket.Healthy), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Unhealthy", Label = "Unhealthy / Stale", Value = list.Count(r => r.HealthBucket == ClientHealthBucket.Unhealthy), ColorHex = "#F56565" },
+                new PieSliceData { Key = "Inactive", Label = "Inactive", Value = list.Count(r => r.HealthBucket == ClientHealthBucket.Inactive), ColorHex = "#ED8936" },
+                new PieSliceData { Key = "No Client", Label = "No Client", Value = list.Count(r => r.HealthBucket == ClientHealthBucket.NoClient), ColorHex = "#A0AEC0" },
+                new PieSliceData { Key = "Obsolete", Label = "Obsolete", Value = list.Count(r => r.HealthBucket == ClientHealthBucket.Obsolete), ColorHex = "#805AD5" }
+            }.Where(s => s.Value > 0).ToList();
+        }
+
+        public static List<PieSliceData> BuildClientCheckSlices(IEnumerable<ClientHealthRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<ClientHealthRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Passed", Label = "Passed", Value = list.Count(r => string.Equals(r.ClientCheckResult, "Passed", StringComparison.OrdinalIgnoreCase)), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Failed", Label = "Failed", Value = list.Count(r => string.Equals(r.ClientCheckResult, "Failed", StringComparison.OrdinalIgnoreCase)), ColorHex = "#F56565" },
+                new PieSliceData { Key = "No Result", Label = "No Result", Value = list.Count(r => string.Equals(r.ClientCheckResult, "No Result", StringComparison.OrdinalIgnoreCase)), ColorHex = "#CBD5E0" }
+            }.Where(s => s.Value > 0).ToList();
+        }
+
+        public static List<PieSliceData> BuildVersionCurrencySlices(IEnumerable<ClientHealthRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<ClientHealthRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Current", Label = "Current Version", Value = list.Count(r => r.VersionStatus == "Current"), ColorHex = "#3182CE" },
+                new PieSliceData { Key = "Outdated", Label = "Outdated Version", Value = list.Count(r => r.VersionStatus == "Outdated"), ColorHex = "#ECC94B" },
+                new PieSliceData { Key = "No Client", Label = "No Client", Value = list.Count(r => r.VersionStatus == "No Client"), ColorHex = "#A0AEC0" },
+                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = list.Count(r => r.VersionStatus == "Unknown"), ColorHex = "#CBD5E0" }
+            }.Where(s => s.Value > 0).ToList();
         }
 
         public static string MapPendingRebootFlags(int clientState)

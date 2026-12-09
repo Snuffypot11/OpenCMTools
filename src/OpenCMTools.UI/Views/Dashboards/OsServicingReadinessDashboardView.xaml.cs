@@ -65,7 +65,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "DisplayVersion", HeaderText = "Feature Version", TextSelector = r => r.DisplayVersion },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "OsBuild", HeaderText = "OS Build", TextSelector = r => r.OsBuild },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "ServicingStatusLabel", HeaderText = "Servicing Status", TextSelector = r => r.ServicingStatusLabel },
-                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "EndOfServicingDate", HeaderText = "EOS Date", TextSelector = r => r.EndOfServicingDate.HasValue ? r.EndOfServicingDate.Value.ToString("yyyy-MM-dd") : string.Empty },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "EndOfServicingDate", HeaderText = "EOS Date", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.EndOfServicingDate, DatePresets = ColumnFilterPresets.EosServicing() },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "LifecycleSource", HeaderText = "Lifecycle Source", TextSelector = r => r.LifecycleSource },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "UpgradeReadinessLabel", HeaderText = "Win11 Readiness", TextSelector = r => r.UpgradeReadinessLabel },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "TpmStatus", HeaderText = "TPM", TextSelector = r => r.TpmStatus },
@@ -79,13 +79,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     UnitSuffix = " GB",
                     TextSelector = r => r.TotalRamGb.HasValue ? r.TotalRamGb.Value.ToString("0.0") : string.Empty,
                     NumericSelector = r => r.TotalRamGb,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "< 4 GB", Min = 0, Max = 4 },
-                        new NumericRangePreset { Label = "4-8 GB", Min = 4, Max = 8 },
-                        new NumericRangePreset { Label = "8-16 GB", Min = 8, Max = 16 },
-                        new NumericRangePreset { Label = ">= 16 GB", Min = 16, Max = null }
-                    }
+                    RangePresets = ColumnFilterPresets.MemoryGb()
                 },
                 new ColumnFilterDefinition<OsServicingReadinessRow>
                 {
@@ -95,13 +89,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     HardMin = 0,
                     UnitSuffix = " GB",
                     TextSelector = r => r.FreeDiskGb.HasValue ? r.FreeDiskGb.Value.ToString("0.0") : string.Empty,
-                    NumericSelector = r => r.FreeDiskGb,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "< 20 GB", Min = 0, Max = 20 },
-                        new NumericRangePreset { Label = "< 64 GB", Min = 0, Max = 64 },
-                        new NumericRangePreset { Label = ">= 64 GB", Min = 64, Max = null }
-                    }
+                    NumericSelector = r => r.FreeDiskGb
                 },
                 new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "BlockerReasons", HeaderText = "Blockers / Notes", TextSelector = r => r.BlockerReasons }
             };
@@ -150,9 +138,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                 ReadinessChart.SelectedSliceKey = null;
                 ServicingChart.SelectedSliceKey = null;
                 VersionChart.SelectedSliceKey = null;
-                ReadinessChart.Slices = result.ReadinessSlices;
-                ServicingChart.Slices = result.ServicingSlices;
-                VersionChart.Slices = result.VersionSlices;
 
                 foreach (var err in result.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -204,33 +189,53 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilters();
         }
 
-        private IEnumerable<OsServicingReadinessRow> GetPreColumnFilteredRows()
+        private IEnumerable<OsServicingReadinessRow> ApplySearchFilter(IEnumerable<OsServicingReadinessRow> rows)
         {
-            IEnumerable<OsServicingReadinessRow> q = _allRows;
-
-            if (!string.IsNullOrWhiteSpace(_readinessFilter))
-                q = q.Where(r => string.Equals(r.UpgradeReadinessLabel, _readinessFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_servicingFilter))
-                q = q.Where(r => string.Equals(r.ServicingStatusLabel, _servicingFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_versionFilter))
-                q = q.Where(r => string.Equals(r.DisplayVersion, _versionFilter, StringComparison.OrdinalIgnoreCase));
-
             var search = SearchBox.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                q = q.Where(r =>
-                    r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.DisplayVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.OsBuild.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.BlockerReasons.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
-            }
+            if (string.IsNullOrWhiteSpace(search)) return rows;
+            return rows.Where(r =>
+                r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.DisplayVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.OsBuild.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.BlockerReasons.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
 
+        private static IEnumerable<OsServicingReadinessRow> ApplyChartFilters(
+            IEnumerable<OsServicingReadinessRow> rows,
+            string? readinessFilter,
+            string? servicingFilter,
+            string? versionFilter)
+        {
+            var q = rows;
+            if (!string.IsNullOrWhiteSpace(readinessFilter))
+                q = q.Where(r => string.Equals(r.UpgradeReadinessLabel, readinessFilter, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(servicingFilter))
+                q = q.Where(r => string.Equals(r.ServicingStatusLabel, servicingFilter, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(versionFilter))
+                q = q.Where(r => string.Equals(r.DisplayVersion, versionFilter, StringComparison.OrdinalIgnoreCase));
             return q;
         }
 
+        private IEnumerable<OsServicingReadinessRow> GetPreColumnFilteredRows() =>
+            ApplySearchFilter(ApplyChartFilters(_allRows, _readinessFilter, _servicingFilter, _versionFilter));
+
         private void ApplyFilters()
         {
-            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredRows());
+            var searchAndCol = _columnFilterManager.ApplyFilters(ApplySearchFilter(_allRows));
+
+            ReadinessChart.SelectedSliceKey = _readinessFilter;
+            ReadinessChart.Slices = OsServicingReadinessAnalyzer.BuildReadinessSlices(
+                ApplyChartFilters(searchAndCol, null, _servicingFilter, _versionFilter));
+
+            ServicingChart.SelectedSliceKey = _servicingFilter;
+            ServicingChart.Slices = OsServicingReadinessAnalyzer.BuildServicingSlices(
+                ApplyChartFilters(searchAndCol, _readinessFilter, null, _versionFilter));
+
+            VersionChart.SelectedSliceKey = _versionFilter;
+            VersionChart.Slices = OsServicingReadinessAnalyzer.BuildVersionSlices(
+                ApplyChartFilters(searchAndCol, _readinessFilter, _servicingFilter, null));
+
+            var filtered = ApplyChartFilters(searchAndCol, _readinessFilter, _servicingFilter, _versionFilter).ToList();
             ResultsGrid.ItemsSource = filtered;
 
             var search = SearchBox.Text?.Trim();

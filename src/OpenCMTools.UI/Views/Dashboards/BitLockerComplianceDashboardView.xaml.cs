@@ -72,7 +72,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "EncryptionMethod", HeaderText = "Encryption Method", TextSelector = r => r.EncryptionMethod },
                 new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "ProtectionStatus", HeaderText = "Protection Status", TextSelector = r => r.ProtectionStatus },
                 new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "DistinguishedName", HeaderText = "Distinguished Name", TextSelector = r => r.DistinguishedName },
-                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", TextSelector = r => r.PasswordLastSet.HasValue ? r.PasswordLastSet.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.PasswordLastSet, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "OperatingSystem", HeaderText = "OS", TextSelector = r => r.OperatingSystem },
                 new ColumnFilterDefinition<BitLockerComplianceRow> { ColumnKey = "OperatingSystemVersion", HeaderText = "OS Version", TextSelector = r => r.OperatingSystemVersion }
             };
@@ -166,8 +166,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
             var result = BitLockerComplianceAnalyzer.Analyze(adComputers, adKeyHosts, cmRecords, primarySourceIsCollection: byCollection);
             _allRows = result.Rows;
-            KeyStorageChart.Slices = result.KeyStorageSlices;
-            ComplianceChart.Slices = result.UnifiedComplianceSlices;
             ApplyFilter();
 
             ScanButton.Content = "Scan";
@@ -196,23 +194,28 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilter();
         }
 
-        private IEnumerable<BitLockerComplianceRow> GetChartFilteredRows()
-        {
-            IEnumerable<BitLockerComplianceRow> filtered = _allRows;
-            if (!string.IsNullOrWhiteSpace(_selectedKeyBucket))
-            {
-                filtered = filtered.Where(r => string.Equals(r.KeyStorageBucket.ToString(), _selectedKeyBucket, StringComparison.OrdinalIgnoreCase));
-            }
-            if (!string.IsNullOrWhiteSpace(_selectedCompliance))
-            {
-                filtered = filtered.Where(r => string.Equals(r.UnifiedComplianceState.ToString(), _selectedCompliance, StringComparison.OrdinalIgnoreCase));
-            }
-            return filtered;
-        }
+        private IEnumerable<BitLockerComplianceRow> FilterByKeyBucket(IEnumerable<BitLockerComplianceRow> rows) =>
+            string.IsNullOrWhiteSpace(_selectedKeyBucket)
+                ? rows
+                : rows.Where(r => string.Equals(r.KeyStorageBucket.ToString(), _selectedKeyBucket, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<BitLockerComplianceRow> FilterByCompliance(IEnumerable<BitLockerComplianceRow> rows) =>
+            string.IsNullOrWhiteSpace(_selectedCompliance)
+                ? rows
+                : rows.Where(r => string.Equals(r.UnifiedComplianceState.ToString(), _selectedCompliance, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<BitLockerComplianceRow> GetChartFilteredRows() =>
+            FilterByCompliance(FilterByKeyBucket(_allRows));
 
         private void ApplyFilter()
         {
-            var list = _columnFilterManager.ApplyFilters(GetChartFilteredRows());
+            var colFiltered = _columnFilterManager.ApplyFilters(_allRows);
+            KeyStorageChart.SelectedSliceKey = _selectedKeyBucket;
+            KeyStorageChart.Slices = BitLockerComplianceAnalyzer.BuildKeyStorageSlices(FilterByCompliance(colFiltered));
+            ComplianceChart.SelectedSliceKey = _selectedCompliance;
+            ComplianceChart.Slices = BitLockerComplianceAnalyzer.BuildUnifiedComplianceSlices(FilterByKeyBucket(colFiltered));
+
+            var list = FilterByCompliance(FilterByKeyBucket(colFiltered)).ToList();
             ResultsGrid.ItemsSource = list;
 
             var activeFilters = new List<string>();

@@ -67,9 +67,9 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "ClientVersion", HeaderText = "Client Version", TextSelector = r => r.ClientVersion },
                 new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "VersionStatus", HeaderText = "Version Status", TextSelector = r => r.VersionStatus },
                 new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "PendingRebootState", HeaderText = "Pending Reboot", TextSelector = r => r.PendingRebootState },
-                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastPolicyRequest", HeaderText = "Last Policy Request", TextSelector = r => r.LastPolicyRequest.HasValue ? r.LastPolicyRequest.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
-                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastHardwareScan", HeaderText = "Last HW Scan", TextSelector = r => r.LastHardwareScan.HasValue ? r.LastHardwareScan.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
-                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastActiveTime", HeaderText = "Last Active", TextSelector = r => r.LastActiveTime.HasValue ? r.LastActiveTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastPolicyRequest", HeaderText = "Last Policy Request", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastPolicyRequest, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastHardwareScan", HeaderText = "Last HW Scan", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastHardwareScan, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "LastActiveTime", HeaderText = "Last Active", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastActiveTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<ClientHealthRow> { ColumnKey = "HealthIssues", HeaderText = "Issues", TextSelector = r => r.HealthIssues }
             };
 
@@ -128,13 +128,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                     ? string.Empty
                     : $"Site Client Version: {result.SiteClientVersion}";
 
-                HealthChart.SelectedSliceKey = null;
-                CheckChart.SelectedSliceKey = null;
-                VersionChart.SelectedSliceKey = null;
-                HealthChart.Slices = result.HealthStatusSlices;
-                CheckChart.Slices = result.ClientCheckSlices;
-                VersionChart.Slices = result.VersionCurrencySlices;
-
                 foreach (var err in result.Errors) _errors.Add(err);
                 ApplyFilters();
             }
@@ -152,33 +145,18 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void HealthChart_SliceClicked(object? sender, PieSliceData? slice)
         {
             _healthFilter = slice?.Key;
-            _checkFilter = null;
-            _versionFilter = null;
-            HealthChart.SelectedSliceKey = _healthFilter;
-            CheckChart.SelectedSliceKey = null;
-            VersionChart.SelectedSliceKey = null;
             ApplyFilters();
         }
 
         private void CheckChart_SliceClicked(object? sender, PieSliceData? slice)
         {
             _checkFilter = slice?.Key;
-            _healthFilter = null;
-            _versionFilter = null;
-            CheckChart.SelectedSliceKey = _checkFilter;
-            HealthChart.SelectedSliceKey = null;
-            VersionChart.SelectedSliceKey = null;
             ApplyFilters();
         }
 
         private void VersionChart_SliceClicked(object? sender, PieSliceData? slice)
         {
             _versionFilter = slice?.Key;
-            _healthFilter = null;
-            _checkFilter = null;
-            VersionChart.SelectedSliceKey = _versionFilter;
-            HealthChart.SelectedSliceKey = null;
-            CheckChart.SelectedSliceKey = null;
             ApplyFilters();
         }
 
@@ -197,32 +175,53 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilters();
         }
 
-        private IEnumerable<ClientHealthRow> GetPreColumnFilteredRows()
+        private IEnumerable<ClientHealthRow> ApplySearchFilter(IEnumerable<ClientHealthRow> rows)
         {
-            IEnumerable<ClientHealthRow> q = _allRows;
-
-            if (!string.IsNullOrWhiteSpace(_healthFilter))
-                q = q.Where(r => string.Equals(r.HealthStatus, _healthFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_checkFilter))
-                q = q.Where(r => string.Equals(r.ClientCheckResult, _checkFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_versionFilter))
-                q = q.Where(r => string.Equals(r.VersionStatus, _versionFilter, StringComparison.OrdinalIgnoreCase));
-
             var search = SearchBox.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                q = q.Where(r =>
-                    r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.HealthIssues.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.ClientVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
-            }
+            if (string.IsNullOrWhiteSpace(search)) return rows;
 
+            return rows.Where(r =>
+                r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.HealthIssues.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.ClientVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private IEnumerable<ClientHealthRow> ApplyPieFilters(
+            IEnumerable<ClientHealthRow> rows,
+            bool includeHealth,
+            bool includeCheck,
+            bool includeVersion)
+        {
+            var q = rows;
+            if (includeHealth && !string.IsNullOrWhiteSpace(_healthFilter))
+                q = q.Where(r => string.Equals(r.HealthStatus, _healthFilter, StringComparison.OrdinalIgnoreCase));
+            if (includeCheck && !string.IsNullOrWhiteSpace(_checkFilter))
+                q = q.Where(r => string.Equals(r.ClientCheckResult, _checkFilter, StringComparison.OrdinalIgnoreCase));
+            if (includeVersion && !string.IsNullOrWhiteSpace(_versionFilter))
+                q = q.Where(r => string.Equals(r.VersionStatus, _versionFilter, StringComparison.OrdinalIgnoreCase));
             return q;
         }
 
+        private IEnumerable<ClientHealthRow> GetPreColumnFilteredRows() =>
+            ApplyPieFilters(ApplySearchFilter(_allRows), includeHealth: true, includeCheck: true, includeVersion: true);
+
         private void ApplyFilters()
         {
-            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredRows());
+            var searchAndCol = _columnFilterManager.ApplyFilters(ApplySearchFilter(_allRows));
+
+            HealthChart.SelectedSliceKey = _healthFilter;
+            HealthChart.Slices = ClientHealthAnalyzer.BuildHealthStatusSlices(
+                ApplyPieFilters(searchAndCol, includeHealth: false, includeCheck: true, includeVersion: true));
+
+            CheckChart.SelectedSliceKey = _checkFilter;
+            CheckChart.Slices = ClientHealthAnalyzer.BuildClientCheckSlices(
+                ApplyPieFilters(searchAndCol, includeHealth: true, includeCheck: false, includeVersion: true));
+
+            VersionChart.SelectedSliceKey = _versionFilter;
+            VersionChart.Slices = ClientHealthAnalyzer.BuildVersionCurrencySlices(
+                ApplyPieFilters(searchAndCol, includeHealth: true, includeCheck: true, includeVersion: false));
+
+            var filtered = ApplyPieFilters(searchAndCol, includeHealth: true, includeCheck: true, includeVersion: true).ToList();
             ResultsGrid.ItemsSource = filtered;
 
             var search = SearchBox.Text?.Trim();
@@ -231,11 +230,21 @@ namespace OpenCMTools.UI.Views.Dashboards
                              !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search) ||
                              _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
-            FilterStatusText.Text = hasFilter
-                ? (string.IsNullOrWhiteSpace(colSummary)
-                    ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
-                    : $"Filtered ({colSummary}): {filtered.Count} of {_allRows.Count} device(s)")
-                : $"Showing all {filtered.Count} device(s)";
+
+            if (!hasFilter)
+            {
+                FilterStatusText.Text = $"Showing all {filtered.Count} device(s)";
+            }
+            else
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(_healthFilter)) parts.Add($"Health={_healthFilter}");
+                if (!string.IsNullOrWhiteSpace(_checkFilter)) parts.Add($"Check={_checkFilter}");
+                if (!string.IsNullOrWhiteSpace(_versionFilter)) parts.Add($"Version={_versionFilter}");
+                if (!string.IsNullOrWhiteSpace(search)) parts.Add($"Search=\"{search}\"");
+                if (!string.IsNullOrWhiteSpace(colSummary)) parts.Add(colSummary);
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {filtered.Count} of {_allRows.Count} device(s)";
+            }
         }
 
         private TargetDevice[] GetSelectedDevices() =>

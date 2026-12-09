@@ -45,23 +45,41 @@ namespace OpenCMTools.Core.Analytics
                 .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            result.ReadinessSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Windows 11 Installed", Label = "Windows 11 Installed", Value = result.Rows.Count(r => r.UpgradeReadiness == OsReadinessState.AlreadyWindows11), ColorHex = "#3182CE" },
-                new PieSliceData { Key = "Ready for Win11", Label = "Ready for Win11", Value = result.Rows.Count(r => r.UpgradeReadiness == OsReadinessState.Ready), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Not Ready / Blocked", Label = "Not Ready / Blocked", Value = result.Rows.Count(r => r.UpgradeReadiness == OsReadinessState.NotReady), ColorHex = "#F56565" },
-                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = result.Rows.Count(r => r.UpgradeReadiness == OsReadinessState.Unknown), ColorHex = "#A0AEC0" }
-            }.Where(s => s.Value > 0).ToList();
+            result.ReadinessSlices = BuildReadinessSlices(result.Rows);
+            result.ServicingSlices = BuildServicingSlices(result.Rows);
+            result.VersionSlices = BuildVersionSlices(result.Rows);
 
-            result.ServicingSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Supported", Label = "Supported", Value = result.Rows.Count(r => r.ServicingStatus == OsServicingStatus.Supported), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Approaching EOS", Label = "Approaching EOS (<=180d)", Value = result.Rows.Count(r => r.ServicingStatus == OsServicingStatus.ApproachingEos), ColorHex = "#ECC94B" },
-                new PieSliceData { Key = "End of Servicing", Label = "End of Servicing", Value = result.Rows.Count(r => r.ServicingStatus == OsServicingStatus.EndOfServicing), ColorHex = "#F56565" },
-                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = result.Rows.Count(r => r.ServicingStatus == OsServicingStatus.Unknown), ColorHex = "#A0AEC0" }
-            }.Where(s => s.Value > 0).ToList();
+            return result;
+        }
 
-            result.VersionSlices = result.Rows
+        public static List<PieSliceData> BuildReadinessSlices(IEnumerable<OsServicingReadinessRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<OsServicingReadinessRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Windows 11 Installed", Label = "Windows 11 Installed", Value = list.Count(r => r.UpgradeReadiness == OsReadinessState.AlreadyWindows11), ColorHex = "#3182CE" },
+                new PieSliceData { Key = "Ready for Win11", Label = "Ready for Win11", Value = list.Count(r => r.UpgradeReadiness == OsReadinessState.Ready), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Not Ready / Blocked", Label = "Not Ready / Blocked", Value = list.Count(r => r.UpgradeReadiness == OsReadinessState.NotReady), ColorHex = "#F56565" },
+                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = list.Count(r => r.UpgradeReadiness == OsReadinessState.Unknown), ColorHex = "#A0AEC0" }
+            }.Where(s => s.Value > 0).ToList();
+        }
+
+        public static List<PieSliceData> BuildServicingSlices(IEnumerable<OsServicingReadinessRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<OsServicingReadinessRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Supported", Label = "Supported", Value = list.Count(r => r.ServicingStatus == OsServicingStatus.Supported), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Approaching EOS", Label = "Approaching EOS (<=180d)", Value = list.Count(r => r.ServicingStatus == OsServicingStatus.ApproachingEos), ColorHex = "#ECC94B" },
+                new PieSliceData { Key = "End of Servicing", Label = "End of Servicing", Value = list.Count(r => r.ServicingStatus == OsServicingStatus.EndOfServicing), ColorHex = "#F56565" },
+                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = list.Count(r => r.ServicingStatus == OsServicingStatus.Unknown), ColorHex = "#A0AEC0" }
+            }.Where(s => s.Value > 0).ToList();
+        }
+
+        public static List<PieSliceData> BuildVersionSlices(IEnumerable<OsServicingReadinessRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<OsServicingReadinessRow>()).ToList();
+            return list
                 .GroupBy(r => string.IsNullOrWhiteSpace(r.DisplayVersion) ? "Unknown" : r.DisplayVersion, StringComparer.OrdinalIgnoreCase)
                 .OrderByDescending(g => g.Count())
                 .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
@@ -73,8 +91,6 @@ namespace OpenCMTools.Core.Analytics
                     ColorHex = VersionPalette[idx % VersionPalette.Length]
                 })
                 .ToList();
-
-            return result;
         }
 
         private static void EvaluateUpgradeReadiness(OsServicingReadinessRow row)

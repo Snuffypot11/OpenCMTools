@@ -44,9 +44,11 @@ namespace OpenCMTools.UI.Controls
         private List<DistinctValueCheckItem> _allValueItems = new List<DistinctValueCheckItem>();
         private List<DistinctValueCheckItem> _visibleValueItems = new List<DistinctValueCheckItem>();
         private bool _suppressTextChanged;
+        private int _openChildPopupCount;
 
         public event Action<ColumnFilterCriterion?>? FilterApplied;
         public event Action? FilterCancelled;
+        public event Action<bool>? KeepPopupOpenChanged;
 
         public ColumnFilterPopup()
         {
@@ -64,28 +66,33 @@ namespace OpenCMTools.UI.Controls
             _unitSuffix = definition.UnitSuffix ?? string.Empty;
             _hardMin = definition.HardMin;
             _hardMax = definition.HardMax;
+            ResetChildPopupState();
 
             TitleText.Text = definition.HeaderText;
             ValidationText.Visibility = Visibility.Collapsed;
             ValidationText.Text = string.Empty;
 
-            bool isRange = definition.Kind == ColumnFilterKind.NumericRange;
-            RangeSection.Visibility = isRange ? Visibility.Visible : Visibility.Collapsed;
-            TextSection.Visibility = (!isRange || definition.AllowTextFilterOnNumeric) ? Visibility.Visible : Visibility.Collapsed;
-            ValuesSection.Visibility = isRange ? Visibility.Collapsed : Visibility.Visible;
-            ModeHintText.Text = isRange ? "Range Filter" : "Column Filter";
+            bool isNumeric = definition.Kind == ColumnFilterKind.NumericRange;
+            bool isDate = definition.Kind == ColumnFilterKind.DateRange;
+            RangeSection.Visibility = isNumeric ? Visibility.Visible : Visibility.Collapsed;
+            DateSection.Visibility = isDate ? Visibility.Visible : Visibility.Collapsed;
+            TextSection.Visibility = ((!isNumeric && !isDate) || (isNumeric && definition.AllowTextFilterOnNumeric)) ? Visibility.Visible : Visibility.Collapsed;
+            ValuesSection.Visibility = (!isNumeric && !isDate) ? Visibility.Visible : Visibility.Collapsed;
+            ModeHintText.Text = isNumeric ? "Range Filter" : (isDate ? "Date Filter" : "Column Filter");
 
             _suppressTextChanged = true;
             ContainsTextBox.Text = existingCriterion?.ContainsText ?? string.Empty;
             _suppressTextChanged = false;
 
-            if (isRange)
+            if (isNumeric)
             {
                 var unit = string.IsNullOrWhiteSpace(_unitSuffix) ? string.Empty : $" ({_unitSuffix.Trim()})";
                 MinLabelText.Text = $"Min{unit}";
                 MaxLabelText.Text = $"Max{unit}";
                 ContainsLabelText.Text = string.IsNullOrWhiteSpace(definition.TextFilterLabel) ? "Contains text" : definition.TextFilterLabel!;
 
+                MinOpCombo.SelectedIndex = existingCriterion?.MinExclusive == true ? 1 : 0;
+                MaxOpCombo.SelectedIndex = existingCriterion?.MaxExclusive == true ? 1 : 0;
                 MinTextBox.Text = existingCriterion?.MinValue.HasValue == true
                     ? existingCriterion!.MinValue!.Value.ToString("0.##", CultureInfo.InvariantCulture)
                     : string.Empty;
@@ -116,9 +123,64 @@ namespace OpenCMTools.UI.Controls
                         {
                             MinTextBox.Text = preset.Min.HasValue ? preset.Min.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
                             MaxTextBox.Text = preset.Max.HasValue ? preset.Max.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+                            MinOpCombo.SelectedIndex = preset.MinExclusive ? 1 : 0;
+                            MaxOpCombo.SelectedIndex = preset.MaxExclusive ? 1 : 0;
                             ApplyCurrent();
                         };
                         PresetsPanel.Children.Add(btn);
+                    }
+                }
+
+                _allValueItems.Clear();
+                _visibleValueItems.Clear();
+                ValuesList.ItemsSource = null;
+            }
+            else if (isDate)
+            {
+                FromDateOpCombo.SelectedIndex = existingCriterion?.FromDateExclusive == true ? 1 : 0;
+                ToDateOpCombo.SelectedIndex = existingCriterion?.ToDateExclusive == true ? 1 : 0;
+                FromDatePicker.SelectedDate = existingCriterion?.FromDate;
+                if (!existingCriterion?.FromDate.HasValue ?? true) FromDatePicker.Text = string.Empty;
+                ToDatePicker.SelectedDate = existingCriterion?.ToDate;
+                if (!existingCriterion?.ToDate.HasValue ?? true) ToDatePicker.Text = string.Empty;
+                IncludeBlankDatesCheck.IsChecked = existingCriterion?.IncludeBlanksInRange ?? false;
+
+                bool hasDatePresets = definition.DatePresets != null && definition.DatePresets.Count > 0;
+                DatePresetsHeaderText.Visibility = hasDatePresets ? Visibility.Visible : Visibility.Collapsed;
+                DatePresetsPanel.Visibility = hasDatePresets ? Visibility.Visible : Visibility.Collapsed;
+
+                DatePresetsPanel.Children.Clear();
+                if (hasDatePresets)
+                {
+                    foreach (var preset in definition.DatePresets!)
+                    {
+                        var btn = new Button
+                        {
+                            Content = preset.Label,
+                            Margin = new Thickness(0, 0, 5, 5),
+                            Padding = new Thickness(7, 2, 7, 2),
+                            MinHeight = 22,
+                            FontSize = 11
+                        };
+                        btn.SetResourceReference(StyleProperty, "StandardButton");
+                        btn.Click += (_, __) =>
+                        {
+                            var today = DateTime.Today;
+                            FromDatePicker.SelectedDate = preset.FromOffsetDays.HasValue
+                                ? today.AddDays(preset.FromOffsetDays.Value)
+                                : (DateTime?)null;
+                            if (!preset.FromOffsetDays.HasValue) FromDatePicker.Text = string.Empty;
+
+                            ToDatePicker.SelectedDate = preset.ToOffsetDays.HasValue
+                                ? today.AddDays(preset.ToOffsetDays.Value)
+                                : (DateTime?)null;
+                            if (!preset.ToOffsetDays.HasValue) ToDatePicker.Text = string.Empty;
+
+                            FromDateOpCombo.SelectedIndex = preset.FromExclusive ? 1 : 0;
+                            ToDateOpCombo.SelectedIndex = preset.ToExclusive ? 1 : 0;
+                            ApplyCurrent();
+                        };
+                        DatePresetsPanel.Children.Add(btn);
                     }
                 }
 
@@ -153,12 +215,45 @@ namespace OpenCMTools.UI.Controls
                     MinTextBox.Focus();
                     MinTextBox.SelectAll();
                 }
+                else if (_kind == ColumnFilterKind.DateRange)
+                {
+                    ToDatePicker.Focus();
+                }
                 else
                 {
                     ContainsTextBox.Focus();
                     ContainsTextBox.SelectAll();
                 }
             }));
+        }
+
+        private void ResetChildPopupState()
+        {
+            _openChildPopupCount = 0;
+            KeepPopupOpenChanged?.Invoke(false);
+        }
+
+        private void OnChildPopupToggled(bool opened)
+        {
+            _openChildPopupCount = Math.Max(0, _openChildPopupCount + (opened ? 1 : -1));
+            KeepPopupOpenChanged?.Invoke(_openChildPopupCount > 0);
+        }
+
+        private void ComboPopup_Opened(object? sender, EventArgs e) => OnChildPopupToggled(true);
+        private void ComboPopup_Closed(object? sender, EventArgs e) => OnChildPopupToggled(false);
+        private void CalendarPopup_Opened(object sender, RoutedEventArgs e) => OnChildPopupToggled(true);
+        private void CalendarPopup_Closed(object sender, RoutedEventArgs e) => OnChildPopupToggled(false);
+
+        private void ClearFromDate_Click(object sender, RoutedEventArgs e)
+        {
+            FromDatePicker.SelectedDate = null;
+            FromDatePicker.Text = string.Empty;
+        }
+
+        private void ClearToDate_Click(object sender, RoutedEventArgs e)
+        {
+            ToDatePicker.SelectedDate = null;
+            ToDatePicker.Text = string.Empty;
         }
 
         private void RefreshVisibleValueItems()
@@ -242,10 +337,18 @@ namespace OpenCMTools.UI.Controls
                     ShowValidation($"Max: {maxErr}");
                     return;
                 }
-                if (minVal.HasValue && maxVal.HasValue && minVal.Value > maxVal.Value)
+
+                bool minExclusive = MinOpCombo.SelectedIndex == 1;
+                bool maxExclusive = MaxOpCombo.SelectedIndex == 1;
+
+                if (minVal.HasValue && maxVal.HasValue)
                 {
-                    ShowValidation("Min value cannot be greater than Max value.");
-                    return;
+                    if (minVal.Value > maxVal.Value ||
+                        (Math.Abs(minVal.Value - maxVal.Value) < 1e-9 && (minExclusive || maxExclusive)))
+                    {
+                        ShowValidation("Min bound cannot exceed or conflict with Max bound.");
+                        return;
+                    }
                 }
 
                 if (_hardMin.HasValue && ((minVal.HasValue && minVal.Value < _hardMin.Value) || (maxVal.HasValue && maxVal.Value < _hardMin.Value)))
@@ -267,11 +370,55 @@ namespace OpenCMTools.UI.Controls
                     UnitSuffix = _unitSuffix,
                     MinValue = minVal,
                     MaxValue = maxVal,
+                    MinExclusive = minExclusive,
+                    MaxExclusive = maxExclusive,
                     IncludeBlanksInRange = IncludeBlanksCheck.IsChecked == true,
                     ContainsText = TextSection.Visibility == Visibility.Visible ? containsText : string.Empty
                 };
 
                 FilterApplied?.Invoke(crit.IsActive ? crit : null);
+                return;
+            }
+
+            if (_kind == ColumnFilterKind.DateRange)
+            {
+                if (!TryParseOptionalDate(FromDatePicker, out var fromDate, out var fromErr))
+                {
+                    ShowValidation($"From: {fromErr}");
+                    return;
+                }
+                if (!TryParseOptionalDate(ToDatePicker, out var toDate, out var toErr))
+                {
+                    ShowValidation($"To: {toErr}");
+                    return;
+                }
+
+                bool fromExclusive = FromDateOpCombo.SelectedIndex == 1;
+                bool toExclusive = ToDateOpCombo.SelectedIndex == 1;
+
+                if (fromDate.HasValue && toDate.HasValue)
+                {
+                    if (fromDate.Value.Date > toDate.Value.Date ||
+                        (fromDate.Value.Date == toDate.Value.Date && (fromExclusive || toExclusive)))
+                    {
+                        ShowValidation("From date cannot be later than or conflict with To date.");
+                        return;
+                    }
+                }
+
+                var dateCrit = new ColumnFilterCriterion
+                {
+                    ColumnKey = _columnKey,
+                    DisplayName = _headerText,
+                    Kind = ColumnFilterKind.DateRange,
+                    FromDate = fromDate?.Date,
+                    ToDate = toDate?.Date,
+                    FromDateExclusive = fromExclusive,
+                    ToDateExclusive = toExclusive,
+                    IncludeBlanksInRange = IncludeBlankDatesCheck.IsChecked == true
+                };
+
+                FilterApplied?.Invoke(dateCrit.IsActive ? dateCrit : null);
                 return;
             }
 
@@ -325,6 +472,35 @@ namespace OpenCMTools.UI.Controls
             }
 
             error = $"'{trimmed}' is not a valid number.";
+            return false;
+        }
+
+        private static bool TryParseOptionalDate(DatePicker picker, out DateTime? value, out string error)
+        {
+            error = string.Empty;
+            var raw = picker.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                value = null;
+                return true;
+            }
+
+            if (DateTime.TryParse(raw, CultureInfo.CurrentCulture, DateTimeStyles.None, out var parsed) ||
+                DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+            {
+                value = parsed.Date;
+                return true;
+            }
+
+            if (picker.SelectedDate.HasValue &&
+                string.Equals(raw, picker.SelectedDate.Value.ToShortDateString(), StringComparison.OrdinalIgnoreCase))
+            {
+                value = picker.SelectedDate.Value.Date;
+                return true;
+            }
+
+            value = null;
+            error = $"'{raw}' is not a valid date.";
             return false;
         }
     }

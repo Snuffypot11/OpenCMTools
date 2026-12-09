@@ -83,12 +83,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     NumericSelector = r => r.MemoryGb,
                     UnitSuffix = " GB",
                     HardMin = 0,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "<= 8 GB", Min = 0, Max = 8 },
-                        new NumericRangePreset { Label = "8-16 GB", Min = 8, Max = 16 },
-                        new NumericRangePreset { Label = ">= 32 GB", Min = 32, Max = null }
-                    }
+                    RangePresets = ColumnFilterPresets.MemoryGb()
                 },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "Baseboard", HeaderText = "Baseboard", TextSelector = r => r.Baseboard },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow>
@@ -104,7 +99,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     HardMin = 0,
                     RangePresets = new List<NumericRangePreset>
                     {
-                        new NumericRangePreset { Label = "< 128 GB", Min = 0, Max = 128 },
+                        new NumericRangePreset { Label = "< 128 GB", Min = 0, Max = 128, MaxExclusive = true },
                         new NumericRangePreset { Label = "128-512 GB", Min = 128, Max = 512 },
                         new NumericRangePreset { Label = ">= 512 GB", Min = 512, Max = null }
                     }
@@ -119,20 +114,13 @@ namespace OpenCMTools.UI.Views.Dashboards
                     UnitSuffix = "%",
                     HardMin = 0,
                     HardMax = 100,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "< 10%", Min = 0, Max = 10 },
-                        new NumericRangePreset { Label = "< 20%", Min = 0, Max = 20 },
-                        new NumericRangePreset { Label = "10-25%", Min = 10, Max = 25 },
-                        new NumericRangePreset { Label = "25-50%", Min = 25, Max = 50 },
-                        new NumericRangePreset { Label = ">= 50%", Min = 50, Max = 100 }
-                    }
+                    RangePresets = ColumnFilterPresets.FreePercent()
                 },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "UefiStatus", HeaderText = "UEFI Status", TextSelector = r => r.UefiStatus },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "SecureBootStatus", HeaderText = "SecureBoot Status", TextSelector = r => r.SecureBootStatus },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "TpmStatus", HeaderText = "TPM Status", TextSelector = r => r.TpmStatus },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "BiosVersion", HeaderText = "BIOS Version", TextSelector = r => r.BiosVersion },
-                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "BiosReleaseDate", HeaderText = "BIOS Date", TextSelector = r => r.BiosReleaseDate.HasValue ? r.BiosReleaseDate.Value.ToString("yyyy-MM-dd") : string.Empty },
+                new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "BiosReleaseDate", HeaderText = "BIOS Date", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.BiosReleaseDate },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "OperatingSystem", HeaderText = "OS", TextSelector = r => r.OperatingSystem },
                 new ColumnFilterDefinition<HardwareFirmwareAuditRow> { ColumnKey = "OsVersion", HeaderText = "OS Version", TextSelector = r => r.OsVersion }
             };
@@ -206,18 +194,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             }
         }
 
-        private void NestedFiltering_Changed(object sender, RoutedEventArgs e)
-        {
-            if (!IsLoaded) return;
-            if (NestedFilteringCheck.IsChecked != true && _activeFilters.Count > 1)
-            {
-                var last = _activeFilters.Last();
-                _activeFilters.Clear();
-                _activeFilters[last.Key] = last.Value;
-            }
-            RefreshChartsAndGrid();
-        }
-
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
         {
             _activeFilters.Clear();
@@ -257,12 +233,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private void OnChartSliceClicked(HardwareAuditDimension dim, PieSliceData? slice)
         {
-            bool nested = NestedFilteringCheck.IsChecked == true;
-            if (!nested)
-            {
-                _activeFilters.Clear();
-            }
-
             if (slice == null)
             {
                 _activeFilters.Remove(dim);
@@ -277,7 +247,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private void RefreshChartsAndGrid()
         {
-            bool nested = NestedFilteringCheck.IsChecked == true;
             var columnFiltered = _columnFilterManager.ApplyFilters(_allRows);
             var filteredRows = HardwareFirmwareAnalyzer.ApplyFilters(columnFiltered, _activeFilters);
 
@@ -286,9 +255,9 @@ namespace OpenCMTools.UI.Views.Dashboards
                 var dim = kv.Key;
                 var chart = kv.Value;
 
-                // Each pie chart respects active column filters, plus all OTHER pie filters when Nested Filtering is enabled
+                // Always-on nested filtering: each pie chart respects active column filters plus all other pie filters
                 List<HardwareFirmwareAuditRow> sourceForChart;
-                if (nested && _activeFilters.Count > 0)
+                if (_activeFilters.Count > 0)
                 {
                     var otherFilters = _activeFilters
                         .Where(f => f.Key != dim)

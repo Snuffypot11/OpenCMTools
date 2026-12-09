@@ -10,7 +10,7 @@ Audit Microsoft 365 Apps (Click-to-Run) update channels, build currency, `x64`/`
 
 1. Select one or more **ConfigMgr Collections** (leave blank for all devices) and click **Scan**.
 2. Inspect the default interactive charts (**Update Channel**, **Update Currency**, **Architecture (x64/x86)**, **ConfigMgr Managed**), or click **Select Charts** to add **Office Version** and **Product Suite**.
-3. Enable **Nested Filtering** to click slices across multiple charts simultaneously and dynamically cross-filter both the grid and the remaining charts.
+3. Click slices across multiple charts (and/or use column header filters) to cumulatively cross-filter both the grid and the remaining charts automatically; click **Clear Filters** in the bottom bar to reset.
 4. Check the top-right **Version Reference** badge to see how latest channel builds were resolved:
    1. **MECM Software Updates (SUP):** Automatically extracts the newest active non-superseded Microsoft 365 Apps update version per channel from `SMS_SoftwareUpdate`.
    2. **Local JSON Override:** Optional `%AppData%\OpenCMTools\lifecycle-catalog.json` (or `%ProgramData%\OpenCMTools\lifecycle-catalog.json`) for air-gapped or custom channel targets.

@@ -88,13 +88,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = c => c.Errors.ToString(),
-                    NumericSelector = c => c.Errors,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = c => c.Errors
                 },
                 new ColumnFilterDefinition<SiteComponentStatusRow>
                 {
@@ -103,13 +97,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = c => c.Warnings.ToString(),
-                    NumericSelector = c => c.Warnings,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 10", Min = 10, Max = null }
-                    }
+                    NumericSelector = c => c.Warnings
                 },
                 new ColumnFilterDefinition<SiteComponentStatusRow>
                 {
@@ -118,13 +106,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = c => c.Infos.ToString(),
-                    NumericSelector = c => c.Infos,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "0", Min = 0, Max = 0 },
-                        new NumericRangePreset { Label = ">= 1", Min = 1, Max = null },
-                        new NumericRangePreset { Label = ">= 100", Min = 100, Max = null }
-                    }
+                    NumericSelector = c => c.Infos
                 }
             };
 
@@ -153,13 +135,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                         : (s.PercentFree == -2 && s.TotalSpaceGb > 0
                             ? (double?)Math.Round((s.FreeSpaceGb * 100.0) / s.TotalSpaceGb, 1)
                             : null),
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "< 10%", Min = 0, Max = 10 },
-                        new NumericRangePreset { Label = "< 20%", Min = 0, Max = 20 },
-                        new NumericRangePreset { Label = "20-50%", Min = 20, Max = 50 },
-                        new NumericRangePreset { Label = ">= 50%", Min = 50, Max = 100 }
-                    }
+                    RangePresets = ColumnFilterPresets.FreePercent()
                 },
                 new ColumnFilterDefinition<SiteSystemHealthRow>
                 {
@@ -172,8 +148,8 @@ namespace OpenCMTools.UI.Views.Dashboards
                     NumericSelector = s => s.TotalSpaceGb > 0 || s.FreeSpaceGb > 0 ? (double?)s.FreeSpaceGb : null,
                     RangePresets = new List<NumericRangePreset>
                     {
-                        new NumericRangePreset { Label = "< 20 GB", Min = 0, Max = 20 },
-                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100 },
+                        new NumericRangePreset { Label = "< 20 GB", Min = 0, Max = 20, MaxExclusive = true },
+                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100, MaxExclusive = true },
                         new NumericRangePreset { Label = ">= 100 GB", Min = 100, Max = null }
                     }
                 },
@@ -188,7 +164,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     NumericSelector = s => s.TotalSpaceGb > 0 ? (double?)s.TotalSpaceGb : null,
                     RangePresets = new List<NumericRangePreset>
                     {
-                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100 },
+                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100, MaxExclusive = true },
                         new NumericRangePreset { Label = "100-500 GB", Min = 100, Max = 500 },
                         new NumericRangePreset { Label = ">= 500 GB", Min = 500, Max = null }
                     }
@@ -201,8 +177,8 @@ namespace OpenCMTools.UI.Views.Dashboards
                 new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SiteCode", HeaderText = "Site", TextSelector = s => s.SiteCode },
                 new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SyncServer", HeaderText = "WSUS / SUP Server", TextSelector = s => s.SyncServer },
                 new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SyncState", HeaderText = "Last Sync State", TextSelector = s => s.SyncState },
-                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSyncTime", HeaderText = "Last Sync Time", TextSelector = s => s.LastSyncTime.HasValue ? s.LastSyncTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
-                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSuccessfulSyncTime", HeaderText = "Last Successful Sync", TextSelector = s => s.LastSuccessfulSyncTime.HasValue ? s.LastSuccessfulSyncTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSyncTime", HeaderText = "Last Sync Time", Kind = ColumnFilterKind.DateRange, DateSelector = s => s.LastSyncTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSuccessfulSyncTime", HeaderText = "Last Successful Sync", Kind = ColumnFilterKind.DateRange, DateSelector = s => s.LastSuccessfulSyncTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSyncErrorCode", HeaderText = "Error Code", TextSelector = s => s.LastSyncErrorCode.ToString() },
                 new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "StatusSummary", HeaderText = "Summary", TextSelector = s => s.StatusSummary }
             };
@@ -222,10 +198,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             try
             {
                 _snapshot = await _smsClient.GetSiteHealthSnapshotAsync(_smsServer, _siteCode);
-                ComponentChart.SelectedSliceKey = _componentStatusFilter;
-                DiskChart.SelectedSliceKey = _diskHealthFilter;
-                ComponentChart.Slices = _snapshot.ComponentStatusSlices;
-                DiskChart.Slices = _snapshot.DiskHealthSlices;
 
                 foreach (var err in _snapshot.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -274,31 +246,39 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilters();
         }
 
-        private IEnumerable<SiteComponentStatusRow> GetPreColumnFilteredComponents()
+        private IEnumerable<SiteComponentStatusRow> ApplyComponentSearchFilter(IEnumerable<SiteComponentStatusRow> comps)
         {
             var q = SearchBox.Text?.Trim();
-            var comps = _snapshot.Components.AsEnumerable();
+            if (string.IsNullOrWhiteSpace(q)) return comps;
+            return comps.Where(c =>
+                c.ComponentName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.MachineName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.Status.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private IEnumerable<SiteComponentStatusRow> GetPreColumnFilteredComponents()
+        {
+            var comps = ApplyComponentSearchFilter(_snapshot.Components);
             if (!string.IsNullOrWhiteSpace(_componentStatusFilter))
                 comps = comps.Where(c => string.Equals(c.Status, _componentStatusFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(q))
-                comps = comps.Where(c =>
-                    c.ComponentName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    c.MachineName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    c.Status.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
             return comps;
+        }
+
+        private IEnumerable<SiteSystemHealthRow> ApplySiteSystemSearchFilter(IEnumerable<SiteSystemHealthRow> sys)
+        {
+            var q = SearchBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(q)) return sys;
+            return sys.Where(s =>
+                s.SiteSystem.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                s.Role.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                s.StorageObject.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private IEnumerable<SiteSystemHealthRow> GetPreColumnFilteredSiteSystems()
         {
-            var q = SearchBox.Text?.Trim();
-            var sys = _snapshot.SiteSystems.AsEnumerable();
+            var sys = ApplySiteSystemSearchFilter(_snapshot.SiteSystems);
             if (!string.IsNullOrWhiteSpace(_diskHealthFilter))
                 sys = sys.Where(s => string.Equals(s.DiskHealth, _diskHealthFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(q))
-                sys = sys.Where(s =>
-                    s.SiteSystem.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    s.Role.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    s.StorageObject.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
             return sys;
         }
 
@@ -317,10 +297,20 @@ namespace OpenCMTools.UI.Views.Dashboards
         {
             var q = SearchBox.Text?.Trim();
 
-            var compsList = _componentsFilterManager.ApplyFilters(GetPreColumnFilteredComponents());
+            var compsSearchAndCol = _componentsFilterManager.ApplyFilters(ApplyComponentSearchFilter(_snapshot.Components));
+            ComponentChart.SelectedSliceKey = _componentStatusFilter;
+            ComponentChart.Slices = SiteHealthAnalyzer.BuildComponentStatusSlices(compsSearchAndCol);
+            var compsList = string.IsNullOrWhiteSpace(_componentStatusFilter)
+                ? compsSearchAndCol
+                : compsSearchAndCol.Where(c => string.Equals(c.Status, _componentStatusFilter, StringComparison.OrdinalIgnoreCase)).ToList();
             ComponentsGrid.ItemsSource = compsList;
 
-            var sysList = _siteSystemsFilterManager.ApplyFilters(GetPreColumnFilteredSiteSystems());
+            var sysSearchAndCol = _siteSystemsFilterManager.ApplyFilters(ApplySiteSystemSearchFilter(_snapshot.SiteSystems));
+            DiskChart.SelectedSliceKey = _diskHealthFilter;
+            DiskChart.Slices = SiteHealthAnalyzer.BuildDiskHealthSlices(sysSearchAndCol);
+            var sysList = string.IsNullOrWhiteSpace(_diskHealthFilter)
+                ? sysSearchAndCol
+                : sysSearchAndCol.Where(s => string.Equals(s.DiskHealth, _diskHealthFilter, StringComparison.OrdinalIgnoreCase)).ToList();
             SiteSystemsGrid.ItemsSource = sysList;
 
             var supList = _supSyncFilterManager.ApplyFilters(GetPreColumnFilteredSupSyncs());

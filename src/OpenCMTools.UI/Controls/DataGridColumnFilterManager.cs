@@ -50,6 +50,8 @@ namespace OpenCMTools.UI.Controls
 
             _popupContent.FilterCancelled += () => _popup.IsOpen = false;
             _popupContent.FilterApplied += OnPopupFilterApplied;
+            _popupContent.KeepPopupOpenChanged += keepOpen => _popup.StaysOpen = keepOpen;
+            _popup.Closed += (_, __) => _popup.StaysOpen = false;
 
             foreach (var def in definitions ?? Enumerable.Empty<ColumnFilterDefinition<T>>())
             {

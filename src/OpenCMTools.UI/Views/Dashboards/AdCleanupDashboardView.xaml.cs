@@ -66,18 +66,18 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdDistinguishedName", HeaderText = "AD Distinguished Name", TextSelector = r => r.AdDistinguishedName },
-                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdPasswordLastSet", HeaderText = "AD Password Last Set", TextSelector = r => r.AdPasswordLastSet.HasValue ? r.AdPasswordLastSet.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdPasswordLastSet", HeaderText = "AD Password Last Set", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.AdPasswordLastSet, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdOs", HeaderText = "AD OS", TextSelector = r => r.AdOs },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdOsVersion", HeaderText = "AD OS Version", TextSelector = r => r.AdOsVersion },
-                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdCreated", HeaderText = "AD Created", TextSelector = r => r.AdCreated.HasValue ? r.AdCreated.Value.ToString("yyyy-MM-dd") : string.Empty },
-                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdLastLogonTimestamp", HeaderText = "AD Last Logon Timestamp", TextSelector = r => r.AdLastLogonTimestamp.HasValue ? r.AdLastLogonTimestamp.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdCreated", HeaderText = "AD Created", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.AdCreated },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "AdLastLogonTimestamp", HeaderText = "AD Last Logon Timestamp", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.AdLastLogonTimestamp, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmOperatingSystem", HeaderText = "SCCM Operating System", TextSelector = r => r.SccmOperatingSystem },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonUser", HeaderText = "SCCM Last Logon User", TextSelector = r => r.SccmLastLogonUser },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonDomain", HeaderText = "SCCM Last Logon Domain", TextSelector = r => r.SccmLastLogonDomain },
-                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonTime", HeaderText = "SCCM Last Logon Time", TextSelector = r => r.SccmLastLogonTime.HasValue ? r.SccmLastLogonTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastLogonTime", HeaderText = "SCCM Last Logon Time", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.SccmLastLogonTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmDomain", HeaderText = "SCCM Domain", TextSelector = r => r.SccmDomain },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmDistinguishedName", HeaderText = "SCCM Distinguished Name", TextSelector = r => r.SccmDistinguishedName },
-                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastCheckInTime", HeaderText = "SCCM Last Check in Time", TextSelector = r => r.SccmLastCheckInTime.HasValue ? r.SccmLastCheckInTime.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmLastCheckInTime", HeaderText = "SCCM Last Check in Time", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.SccmLastCheckInTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<AdCleanupRow> { ColumnKey = "SccmClientInstalled", HeaderText = "SCCM Client Installed", TextSelector = r => r.SccmClientInstalled.HasValue ? r.SccmClientInstalled.Value.ToString() : string.Empty }
             };
 
@@ -148,7 +148,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
                 var result = AdCleanupReconciler.Reconcile(adDevices, cmDevices, _errors);
                 _allRows = result.Rows;
-                PresencePieChart.Slices = result.ChartSlices;
                 ApplyBucketFilter();
             }
             finally
@@ -178,8 +177,13 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private void ApplyBucketFilter()
         {
-            var bucketFiltered = GetBucketFilteredRows();
-            var filtered = _columnFilterManager.ApplyFilters(bucketFiltered);
+            var colFiltered = _columnFilterManager.ApplyFilters(_allRows);
+            PresencePieChart.SelectedSliceKey = _activeBucketFilter;
+            PresencePieChart.Slices = AdCleanupReconciler.BuildChartSlices(colFiltered);
+
+            var filtered = string.IsNullOrEmpty(_activeBucketFilter)
+                ? colFiltered
+                : colFiltered.Where(r => string.Equals(r.Bucket.ToString(), _activeBucketFilter, StringComparison.OrdinalIgnoreCase)).ToList();
 
             ResultsGrid.ItemsSource = filtered;
             bool hasFilter = !string.IsNullOrEmpty(_activeBucketFilter) || _columnFilterManager.HasActiveFilters;

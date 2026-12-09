@@ -68,13 +68,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                     Kind = ColumnFilterKind.NumericRange,
                     HardMin = 0,
                     TextSelector = r => r.SourceVersion.ToString(),
-                    NumericSelector = r => r.SourceVersion,
-                    RangePresets = new List<NumericRangePreset>
-                    {
-                        new NumericRangePreset { Label = "1", Min = 1, Max = 1 },
-                        new NumericRangePreset { Label = "2-5", Min = 2, Max = 5 },
-                        new NumericRangePreset { Label = ">= 5", Min = 5, Max = null }
-                    }
+                    NumericSelector = r => r.SourceVersion
                 },
                 new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "PackageId", HeaderText = "Package ID", TextSelector = r => r.PackageId },
                 new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "ObjectId", HeaderText = "Object ID", TextSelector = r => r.ObjectId },
@@ -89,13 +83,13 @@ namespace OpenCMTools.UI.Views.Dashboards
                     NumericSelector = r => r.SourceSizeMb,
                     RangePresets = new List<NumericRangePreset>
                     {
-                        new NumericRangePreset { Label = "< 100 MB", Min = 0, Max = 100 },
+                        new NumericRangePreset { Label = "< 100 MB", Min = 0, Max = 100, MaxExclusive = true },
                         new NumericRangePreset { Label = "100-1024 MB", Min = 100, Max = 1024 },
                         new NumericRangePreset { Label = ">= 1024 MB", Min = 1024, Max = null }
                     }
                 },
                 new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "DistributionStatus", HeaderText = "Distribution Status", TextSelector = r => r.DistributionStatus },
-                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "LastUpdateDate", HeaderText = "Last Update Date", TextSelector = r => r.LastUpdateDate.HasValue ? r.LastUpdateDate.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "LastUpdateDate", HeaderText = "Last Update Date", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastUpdateDate },
                 new ColumnFilterDefinition<ContentDistributionItem> { ColumnKey = "Description", HeaderText = "Description", TextSelector = r => r.Description }
             };
 
@@ -118,8 +112,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 _snapshot = await _smsClient.GetContentDistributionSnapshotAsync(_smsServer, _siteCode);
                 foreach (var err in _snapshot.Errors) _errors.Add(err);
-
-                DpChart.SetDistributionPoints(_snapshot.DistributionPoints);
 
                 if (_selectedDp != null)
                 {
@@ -221,7 +213,16 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void ApplyFilters()
         {
             var statusFilter = (StatusFilterCombo?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
-            var filtered = _columnFilterManager.ApplyFilters(GetPreColumnFilteredItems());
+            var noDpBase = ContentDistributionAnalyzer.FilterItems(_snapshot.Items, null, statusFilter, SearchBox?.Text);
+            var noDpColFiltered = _columnFilterManager.ApplyFilters(noDpBase);
+
+            var updatedDps = ContentDistributionAnalyzer.Aggregate(_snapshot.DistributionPoints, noDpColFiltered).DistributionPoints;
+            DpChart.SelectedServerName = _selectedDp?.ServerName;
+            DpChart.SetDistributionPoints(updatedDps);
+
+            var filtered = string.IsNullOrWhiteSpace(_selectedDp?.ServerName)
+                ? noDpColFiltered
+                : noDpColFiltered.Where(i => string.Equals(i.DistributionPoint, _selectedDp!.ServerName, StringComparison.OrdinalIgnoreCase)).ToList();
 
             ContentGrid.ItemsSource = filtered;
 

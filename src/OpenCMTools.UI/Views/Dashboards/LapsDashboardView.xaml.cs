@@ -65,12 +65,12 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
                 new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "DistinguishedName", HeaderText = "Distinguished Name", TextSelector = r => r.DistinguishedName },
-                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", TextSelector = r => r.PasswordLastSet.HasValue ? r.PasswordLastSet.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.PasswordLastSet, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
                 new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Os", HeaderText = "OS", TextSelector = r => r.Os },
                 new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "OsVersion", HeaderText = "OS Version", TextSelector = r => r.OsVersion },
-                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "LapsPasswordExpiration", HeaderText = "LAPS Password Expiration", TextSelector = r => r.LapsPasswordExpiration.HasValue ? r.LapsPasswordExpiration.Value.ToString("yyyy-MM-dd HH:mm") : string.Empty },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "LapsPasswordExpiration", HeaderText = "LAPS Password Expiration", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LapsPasswordExpiration, DatePresets = ColumnFilterPresets.LapsExpiration() },
                 new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "ClientInstallStateLabel", HeaderText = "Laps Client Install State", TextSelector = r => r.ClientInstallStateLabel },
-                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Created", HeaderText = "Created", TextSelector = r => r.Created.HasValue ? r.Created.Value.ToString("yyyy-MM-dd") : string.Empty }
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Created", HeaderText = "Created", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.Created }
             };
 
         private async Task LoadOusAsync()
@@ -115,8 +115,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
                 var result = LapsComplianceAnalyzer.Analyze(adComputers, cmDevices, _errors);
                 _allRows = result.Rows;
-                PasswordChart.Slices = result.PasswordInAdSlices;
-                ClientStateChart.Slices = result.ClientInstallStateSlices;
                 ApplyFilters();
             }
             catch (Exception ex)
@@ -151,23 +149,30 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilters();
         }
 
-        private IEnumerable<LapsDashboardRow> GetChartFilteredRows()
+        private IEnumerable<LapsDashboardRow> FilterByPassword(IEnumerable<LapsDashboardRow> rows)
         {
-            IEnumerable<LapsDashboardRow> query = _allRows;
-            if (_passwordFilter == "WithPassword") query = query.Where(r => r.HasLapsPassword);
-            else if (_passwordFilter == "WithoutPassword") query = query.Where(r => !r.HasLapsPassword);
-
-            if (!string.IsNullOrEmpty(_clientStateFilter))
-            {
-                query = query.Where(r => string.Equals(r.ClientInstallState.ToString(), _clientStateFilter, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return query;
+            if (_passwordFilter == "WithPassword") return rows.Where(r => r.HasLapsPassword);
+            if (_passwordFilter == "WithoutPassword") return rows.Where(r => !r.HasLapsPassword);
+            return rows;
         }
+
+        private IEnumerable<LapsDashboardRow> FilterByClientState(IEnumerable<LapsDashboardRow> rows) =>
+            string.IsNullOrEmpty(_clientStateFilter)
+                ? rows
+                : rows.Where(r => string.Equals(r.ClientInstallState.ToString(), _clientStateFilter, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<LapsDashboardRow> GetChartFilteredRows() =>
+            FilterByClientState(FilterByPassword(_allRows));
 
         private void ApplyFilters()
         {
-            var list = _columnFilterManager.ApplyFilters(GetChartFilteredRows());
+            var colFiltered = _columnFilterManager.ApplyFilters(_allRows);
+            PasswordChart.SelectedSliceKey = _passwordFilter;
+            PasswordChart.Slices = LapsComplianceAnalyzer.BuildPasswordSlices(FilterByClientState(colFiltered));
+            ClientStateChart.SelectedSliceKey = _clientStateFilter;
+            ClientStateChart.Slices = LapsComplianceAnalyzer.BuildClientInstallStateSlices(FilterByPassword(colFiltered));
+
+            var list = FilterByClientState(FilterByPassword(colFiltered)).ToList();
             ResultsGrid.ItemsSource = list;
 
             bool hasFilter = !string.IsNullOrEmpty(_passwordFilter) || !string.IsNullOrEmpty(_clientStateFilter) || _columnFilterManager.HasActiveFilters;

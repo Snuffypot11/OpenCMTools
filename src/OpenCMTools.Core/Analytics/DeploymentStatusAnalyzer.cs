@@ -38,25 +38,38 @@ namespace OpenCMTools.Core.Analytics
                 .ThenBy(d => d.SoftwareName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var snap = new DeploymentStatusSnapshot { Deployments = list };
+            var snap = new DeploymentStatusSnapshot
+            {
+                Deployments = list,
+                TypeSlices = BuildTypeSlices(list),
+                HealthSlices = BuildHealthSlices(list)
+            };
 
-            snap.TypeSlices = new List<PieSliceData>
+            return snap;
+        }
+
+        public static List<PieSliceData> BuildTypeSlices(IEnumerable<DeploymentSummaryRow> deployments)
+        {
+            var list = (deployments ?? Enumerable.Empty<DeploymentSummaryRow>()).ToList();
+            return new List<PieSliceData>
             {
                 new PieSliceData { Key = "Application", Label = "Applications", Value = list.Count(d => d.FeatureType == DeploymentFeatureType.Application), ColorHex = "#3182CE" },
                 new PieSliceData { Key = "Task Sequence", Label = "Task Sequences", Value = list.Count(d => d.FeatureType == DeploymentFeatureType.TaskSequence), ColorHex = "#805AD5" },
                 new PieSliceData { Key = "Package", Label = "Packages", Value = list.Count(d => d.FeatureType == DeploymentFeatureType.Package), ColorHex = "#38B2AC" },
                 new PieSliceData { Key = "Other", Label = "Other", Value = list.Count(d => d.FeatureType == DeploymentFeatureType.Other), ColorHex = "#A0AEC0" }
             }.Where(s => s.Value > 0).ToList();
+        }
 
-            snap.HealthSlices = new List<PieSliceData>
+        public static List<PieSliceData> BuildHealthSlices(IEnumerable<DeploymentSummaryRow> deployments)
+        {
+            var list = (deployments ?? Enumerable.Empty<DeploymentSummaryRow>()).ToList();
+            return new List<PieSliceData>
             {
                 new PieSliceData { Key = "Errors", Label = "Has Errors", Value = list.Count(d => d.HealthState == "Errors"), ColorHex = "#F56565" },
                 new PieSliceData { Key = "In Progress", Label = "In Progress", Value = list.Count(d => d.HealthState == "In Progress"), ColorHex = "#ECC94B" },
                 new PieSliceData { Key = "Healthy", Label = "100% Success", Value = list.Count(d => d.HealthState == "Healthy"), ColorHex = "#48BB78" },
                 new PieSliceData { Key = "Pending / Unknown", Label = "Pending / Unknown", Value = list.Count(d => d.HealthState == "Pending / Unknown"), ColorHex = "#A0AEC0" }
             }.Where(s => s.Value > 0).ToList();
-
-            return snap;
         }
 
         public static List<DeploymentSummaryRow> Filter(

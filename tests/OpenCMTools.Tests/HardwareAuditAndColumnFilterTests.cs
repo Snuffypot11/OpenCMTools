@@ -220,20 +220,36 @@ namespace OpenCMTools.Tests
             Assert.Contains("Header=\"Storage Free (%)\"", hwXaml);
             Assert.Contains("SortMemberPath=\"StorageFreePercent\"", hwXaml);
 
-            // Column filter manager integration + pie filter stacking
+            // Column filter manager integration + pie filter stacking (NestedFiltering always-on, no checkbox)
             Assert.Contains("DataGridColumnFilterManager<HardwareFirmwareAuditRow>", hwCs);
             Assert.Contains("_columnFilterManager.ApplyFilters(_allRows)", hwCs);
             Assert.Contains("HardwareFirmwareAnalyzer.ApplyFilters(columnFiltered, _activeFilters)", hwCs);
+            Assert.DoesNotContain("NestedFilteringCheck", hwXaml);
+            Assert.DoesNotContain("NestedFilteringCheck", hwCs);
+
+            var o365Xaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards", "Office365AppsDashboardView.xaml"));
+            var o365Cs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards", "Office365AppsDashboardView.xaml.cs"));
+            Assert.DoesNotContain("NestedFilteringCheck", o365Xaml);
+            Assert.DoesNotContain("NestedFilteringCheck", o365Cs);
 
             // SelectChartsDialog supports scrolling for 13 charts
             Assert.Contains("<ScrollViewer", dlgXaml);
 
-            // Theme styles stretch column headers for filter buttons + no forbidden StaticResource usage
+            // Theme styles stretch column headers & style DatePicker + DateRange popup controls + no forbidden StaticResource usage
             Assert.Contains("HorizontalContentAlignment\" Value=\"Stretch\"", lightTheme);
             Assert.Contains("HorizontalContentAlignment\" Value=\"Stretch\"", darkTheme);
+            Assert.Contains("TargetType=\"DatePicker\"", lightTheme);
+            Assert.Contains("TargetType=\"DatePickerTextBox\"", lightTheme);
+            Assert.Contains("TargetType=\"DatePicker\"", darkTheme);
+            Assert.Contains("TargetType=\"DatePickerTextBox\"", darkTheme);
             Assert.DoesNotContain("{StaticResource", filterPopupXaml);
             Assert.DoesNotContain("{StaticResource", filterHeaderXaml);
             Assert.Contains("x:Name=\"PresetsHeaderText\"", filterPopupXaml);
+            Assert.Contains("x:Name=\"DateSection\"", filterPopupXaml);
+            Assert.Contains("x:Name=\"FromDatePicker\"", filterPopupXaml);
+            Assert.Contains("x:Name=\"ToDatePicker\"", filterPopupXaml);
+            Assert.Contains("x:Name=\"MinOpCombo\"", filterPopupXaml);
+            Assert.Contains("x:Name=\"MaxOpCombo\"", filterPopupXaml);
         }
 
         [Fact]
@@ -278,15 +294,34 @@ namespace OpenCMTools.Tests
                         $"{name}.xaml.cs is missing ColumnFilterDefinition with HeaderText = \"{decodedHeader}\".");
                 }
 
+                Assert.DoesNotContain("{StaticResource", xaml);
                 Assert.True(cs.Contains("DataGridColumnFilterManager<"), $"{name}.xaml.cs should instantiate DataGridColumnFilterManager<T>.");
                 Assert.True(cs.Contains(".ApplyFilters("), $"{name}.xaml.cs should apply column filters via ApplyFilters.");
                 Assert.True(cs.Contains(".ClearAll()"), $"{name}.xaml.cs should clear column filters via ClearAll().");
                 Assert.True(xaml.Contains("x:Name=\"ClearFiltersButton\""), $"{name}.xaml should define ClearFiltersButton.");
                 Assert.True(cs.Contains("ClearFilters_Click"), $"{name}.xaml.cs should handle ClearFilters_Click.");
+
+                string expectedFooterRow = name switch
+                {
+                    "ContentStatusDetailWindow" => "2",
+                    "DeploymentDetailWindow" => "3",
+                    _ => "4"
+                };
+                int footerIdx = xaml.LastIndexOf($"<DockPanel Grid.Row=\"{expectedFooterRow}\"", StringComparison.Ordinal);
+                Assert.True(footerIdx >= 0, $"{name}.xaml should place its footer inside <DockPanel Grid.Row=\"{expectedFooterRow}\">.");
+                int clearIdx = xaml.IndexOf("x:Name=\"ClearFiltersButton\"", StringComparison.Ordinal);
+                int lastClearIdx = xaml.LastIndexOf("x:Name=\"ClearFiltersButton\"", StringComparison.Ordinal);
+                Assert.Equal(clearIdx, lastClearIdx);
+                Assert.True(clearIdx > footerIdx, $"{name}.xaml must place ClearFiltersButton in the Grid.Row=\"{expectedFooterRow}\" footer bar.");
             }
 
             var siteHealthXaml = File.ReadAllText(Path.Combine(viewsDir, "SiteHealthDashboardView.xaml"));
             Assert.Contains("SortMemberPath=\"PercentFree\"", siteHealthXaml);
+
+            // ClientHealth stacked slice clicks should preserve sibling pie chart filters
+            var clientHealthCs = File.ReadAllText(Path.Combine(viewsDir, "ClientHealthDashboardView.xaml.cs"));
+            Assert.Contains("ApplyPieFilters(", clientHealthCs);
+            Assert.DoesNotContain("HealthChart_SliceClicked(object? sender, PieSliceData? slice)\n        {\n            _healthFilter = slice?.Key;\n            _checkFilter = null;", clientHealthCs.Replace("\r\n", "\n"));
         }
 
         [Fact]
@@ -436,6 +471,261 @@ namespace OpenCMTools.Tests
             });
             Assert.Single(updFiltered);
             Assert.Equal("PC-2", updFiltered[0].DeviceName);
+        }
+
+        [Fact]
+        public void ColumnFilterPresets_StrictNumericBounds_FilterBoundaryValuesAccurately()
+        {
+            var memPresets = ColumnFilterPresets.MemoryGb();
+            Assert.Equal(new[] { "< 4 GB", "4-8 GB", "8-16 GB", "16-32 GB", ">= 32 GB" }, memPresets.Select(p => p.Label).ToArray());
+
+            var freePresets = ColumnFilterPresets.FreePercent();
+            Assert.Equal(new[] { "< 10%", "< 20%", "20-50%", ">= 50%" }, freePresets.Select(p => p.Label).ToArray());
+
+            var compPresets = ColumnFilterPresets.DeploymentCompliancePercent();
+            Assert.Equal(new[] { "< 10%", "< 20%", "20-50%", "50-80%", "> 80%", "> 90%", "100%" }, compPresets.Select(p => p.Label).ToArray());
+
+            var rows = new[]
+            {
+                new HardwareFirmwareAuditRow { Name = "RAM-2", MemoryGb = 2.0 },
+                new HardwareFirmwareAuditRow { Name = "RAM-4", MemoryGb = 4.0 },
+                new HardwareFirmwareAuditRow { Name = "RAM-8", MemoryGb = 8.0 },
+                new HardwareFirmwareAuditRow { Name = "RAM-24", MemoryGb = 24.0 },
+                new HardwareFirmwareAuditRow { Name = "RAM-32", MemoryGb = 32.0 },
+                new HardwareFirmwareAuditRow { Name = "RAM-UNK", MemoryGb = null }
+            };
+            var defs = new Dictionary<string, ColumnFilterDefinition<HardwareFirmwareAuditRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["MemoryGb"] = new ColumnFilterDefinition<HardwareFirmwareAuditRow>
+                {
+                    ColumnKey = "MemoryGb",
+                    HeaderText = "Memory (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    NumericSelector = r => r.MemoryGb,
+                    UnitSuffix = " GB",
+                    RangePresets = memPresets
+                }
+            };
+
+            CriterionFromPreset(memPresets[0], "MemoryGb", "Memory (GB)", " GB", out var lt4Crit);
+            var lt4 = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["MemoryGb"] = lt4Crit });
+            Assert.Single(lt4);
+            Assert.Equal("RAM-2", lt4[0].Name);
+
+            CriterionFromPreset(memPresets[3], "MemoryGb", "Memory (GB)", " GB", out var between16And32Crit);
+            var b16_32 = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["MemoryGb"] = between16And32Crit });
+            Assert.Equal(new[] { "RAM-24", "RAM-32" }, b16_32.Select(r => r.Name).ToArray());
+
+            CriterionFromPreset(memPresets[4], "MemoryGb", "Memory (GB)", " GB", out var ge32Crit);
+            var ge32 = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["MemoryGb"] = ge32Crit });
+            Assert.Single(ge32);
+            Assert.Equal("RAM-32", ge32[0].Name);
+
+            // Exclusive min bound (> 80% excludes exactly 80.0%)
+            var deps = new[]
+            {
+                new DeploymentSummaryRow { SoftwareName = "D80", TargetedCount = 100, SuccessCount = 80 },
+                new DeploymentSummaryRow { SoftwareName = "D81", TargetedCount = 100, SuccessCount = 81 },
+                new DeploymentSummaryRow { SoftwareName = "D90", TargetedCount = 100, SuccessCount = 90 },
+                new DeploymentSummaryRow { SoftwareName = "D100", TargetedCount = 100, SuccessCount = 100 }
+            };
+            var depDefs = new Dictionary<string, ColumnFilterDefinition<DeploymentSummaryRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CompliancePercent"] = new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "CompliancePercent",
+                    HeaderText = "Compliance %",
+                    Kind = ColumnFilterKind.NumericRange,
+                    NumericSelector = d => d.CompliancePercent,
+                    UnitSuffix = "%"
+                }
+            };
+            CriterionFromPreset(compPresets[4], "CompliancePercent", "Compliance %", "%", out var gt80Crit);
+            var gt80 = ColumnFilterEngine.Apply(deps, depDefs, new Dictionary<string, ColumnFilterCriterion> { ["CompliancePercent"] = gt80Crit });
+            Assert.Equal(new[] { "D81", "D90", "D100" }, gt80.Select(d => d.SoftwareName).ToArray());
+
+            CriterionFromPreset(compPresets[5], "CompliancePercent", "Compliance %", "%", out var gt90Crit);
+            var gt90 = ColumnFilterEngine.Apply(deps, depDefs, new Dictionary<string, ColumnFilterCriterion> { ["CompliancePercent"] = gt90Crit });
+            Assert.Single(gt90);
+            Assert.Equal("D100", gt90[0].SoftwareName);
+
+            CriterionFromPreset(compPresets[6], "CompliancePercent", "Compliance %", "%", out var eq100Crit);
+            var eq100 = ColumnFilterEngine.Apply(deps, depDefs, new Dictionary<string, ColumnFilterCriterion> { ["CompliancePercent"] = eq100Crit });
+            Assert.Single(eq100);
+            Assert.Equal("D100", eq100[0].SoftwareName);
+            Assert.Contains("> 80%", gt80Crit.FormatSummary());
+        }
+
+        private static void CriterionFromPreset(NumericRangePreset preset, string key, string name, string unit, out ColumnFilterCriterion crit)
+        {
+            crit = new ColumnFilterCriterion
+            {
+                ColumnKey = key,
+                DisplayName = name,
+                Kind = ColumnFilterKind.NumericRange,
+                UnitSuffix = unit,
+                MinValue = preset.Min,
+                MaxValue = preset.Max,
+                MinExclusive = preset.MinExclusive,
+                MaxExclusive = preset.MaxExclusive
+            };
+        }
+
+        [Fact]
+        public void ColumnFilterEngine_DateRangeFiltering_BeforeAfterBetweenBlanksAndPresets()
+        {
+            var today = DateTime.Today;
+            var rows = new[]
+            {
+                new OsServicingReadinessRow { Name = "OLD-90", EndOfServicingDate = today.AddDays(-95).AddHours(14) },
+                new OsServicingReadinessRow { Name = "EXACT-7", EndOfServicingDate = today.AddDays(-7).AddHours(9) },
+                new OsServicingReadinessRow { Name = "TODAY", EndOfServicingDate = today.AddHours(18) },
+                new OsServicingReadinessRow { Name = "NEXT-30", EndOfServicingDate = today.AddDays(30) },
+                new OsServicingReadinessRow { Name = "NEXT-120", EndOfServicingDate = today.AddDays(120) },
+                new OsServicingReadinessRow { Name = "BLANK", EndOfServicingDate = null }
+            };
+            var defs = new Dictionary<string, ColumnFilterDefinition<OsServicingReadinessRow>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["EndOfServicingDate"] = new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "EndOfServicingDate",
+                    HeaderText = "EOS Date",
+                    Kind = ColumnFilterKind.DateRange,
+                    DateSelector = r => r.EndOfServicingDate
+                }
+            };
+
+            // Between today and today+90 ignoring time-of-day, excluding blanks
+            var next90 = ColumnFilterPresets.EosServicing().Single(p => p.Label == "Next 90d");
+            var betweenCrit = new ColumnFilterCriterion
+            {
+                ColumnKey = "EndOfServicingDate",
+                DisplayName = "EOS Date",
+                Kind = ColumnFilterKind.DateRange,
+                FromDate = today.AddDays(next90.FromOffsetDays!.Value),
+                ToDate = today.AddDays(next90.ToOffsetDays!.Value),
+                FromDateExclusive = next90.FromExclusive,
+                ToDateExclusive = next90.ToExclusive,
+                IncludeBlanksInRange = false
+            };
+            var inNext90 = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["EndOfServicingDate"] = betweenCrit });
+            Assert.Equal(new[] { "TODAY", "NEXT-30" }, inNext90.Select(r => r.Name).ToArray());
+
+            // Older than 7d (strictly before today-7 -> OLD-90 only, excludes EXACT-7)
+            var older7 = ColumnFilterPresets.OlderThanAgeDays().Single(p => p.Label == "Older than 7d");
+            var older7Crit = new ColumnFilterCriterion
+            {
+                ColumnKey = "EndOfServicingDate",
+                DisplayName = "EOS Date",
+                Kind = ColumnFilterKind.DateRange,
+                ToDate = today.AddDays(older7.ToOffsetDays!.Value),
+                ToDateExclusive = older7.ToExclusive,
+                IncludeBlanksInRange = true
+            };
+            var older7Matches = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["EndOfServicingDate"] = older7Crit });
+            Assert.Equal(new[] { "OLD-90", "BLANK" }, older7Matches.Select(r => r.Name).ToArray());
+
+            // LAPS Expiration presets shape + Exclusive After (> TODAY)
+            var lapsPresets = ColumnFilterPresets.LapsExpiration();
+            Assert.Equal(new[] { "Expired", "Next 7d", "Next 14d", "Next 30d" }, lapsPresets.Select(p => p.Label).ToArray());
+            var afterTodayCrit = new ColumnFilterCriterion
+            {
+                ColumnKey = "EndOfServicingDate",
+                DisplayName = "EOS Date",
+                Kind = ColumnFilterKind.DateRange,
+                FromDate = today,
+                FromDateExclusive = true,
+                IncludeBlanksInRange = false
+            };
+            var afterToday = ColumnFilterEngine.Apply(rows, defs, new Dictionary<string, ColumnFilterCriterion> { ["EndOfServicingDate"] = afterTodayCrit });
+            Assert.Equal(new[] { "NEXT-30", "NEXT-120" }, afterToday.Select(r => r.Name).ToArray());
+            Assert.Contains(">", afterTodayCrit.FormatSummary());
+        }
+
+        [Fact]
+        public void DynamicAnalyzerSliceBuilders_ReAggregateFilteredRowsAccurately()
+        {
+            var now = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+            var healthInput = new[]
+            {
+                new ClientHealthRow { Name = "PC-1", HasClient = true, IsActive = true, ClientVersion = "5.00.9128.1007", ClientCheckResult = "Passed", LastPolicyRequest = now.AddDays(-1), LastHardwareScan = now.AddDays(-2) },
+                new ClientHealthRow { Name = "PC-2", HasClient = true, IsActive = true, ClientVersion = "5.00.9000.1000", ClientCheckResult = "Failed", LastPolicyRequest = now.AddDays(-30), LastHardwareScan = now.AddDays(-20) }
+            };
+            var healthRes = ClientHealthAnalyzer.Analyze(healthInput, "5.00.9128.1000", staleDays: 14, nowUtc: now);
+            var onlyHealthy = healthRes.Rows.Where(r => r.HealthStatus == "Healthy");
+            var hSlices = ClientHealthAnalyzer.BuildHealthStatusSlices(onlyHealthy);
+            var cSlices = ClientHealthAnalyzer.BuildClientCheckSlices(onlyHealthy);
+            var vSlices = ClientHealthAnalyzer.BuildVersionCurrencySlices(onlyHealthy);
+            Assert.Single(hSlices);
+            Assert.Equal("Healthy", hSlices[0].Key);
+            Assert.Single(cSlices);
+            Assert.Equal("Passed", cSlices[0].Key);
+            Assert.Single(vSlices);
+            Assert.Equal("Current", vSlices[0].Key);
+
+            var depSnap = DeploymentStatusAnalyzer.Analyze(new[]
+            {
+                new DeploymentSummaryRow { DeploymentId = "D1", SoftwareName = "App 1", FeatureType = DeploymentStatusAnalyzer.MapFeatureType(1), TargetedCount = 10, SuccessCount = 10, ErrorCount = 0 },
+                new DeploymentSummaryRow { DeploymentId = "D2", SoftwareName = "TS 1", FeatureType = DeploymentStatusAnalyzer.MapFeatureType(7), TargetedCount = 10, SuccessCount = 5, ErrorCount = 5 }
+            });
+            var depHealth = DeploymentStatusAnalyzer.BuildHealthSlices(depSnap.Deployments.Where(d => d.FeatureType == DeploymentFeatureType.TaskSequence));
+            var depType = DeploymentStatusAnalyzer.BuildTypeSlices(depSnap.Deployments.Where(d => d.HealthState == "Healthy"));
+            Assert.Single(depHealth);
+            Assert.Equal("Errors", depHealth[0].Key);
+            Assert.Single(depType);
+            Assert.Equal("Application", depType[0].Key);
+
+            var osRes = OsServicingReadinessAnalyzer.Analyze(new[]
+            {
+                new OsServicingReadinessRow { Name = "PC-A", OperatingSystem = "Microsoft Windows 10 Enterprise", OsBuild = "10.0.19045", UpgExU = "Green", TpmStatus = "TPM 2.0 Ready", SecureBootStatus = "Enabled", TotalRamGb = 16, FreeDiskGb = 80 },
+                new OsServicingReadinessRow { Name = "PC-B", OperatingSystem = "Microsoft Windows 10 Enterprise", OsBuild = "10.0.19045", UpgExU = "Red", RedReason = "Tpm", TpmStatus = "TPM 1.2 Ready", SecureBootStatus = "Disabled", TotalRamGb = 4, FreeDiskGb = 12 }
+            }, now);
+            var readyOnly = OsServicingReadinessAnalyzer.BuildReadinessSlices(osRes.Rows.Where(r => r.Name == "PC-A"));
+            var servOnly = OsServicingReadinessAnalyzer.BuildServicingSlices(osRes.Rows.Where(r => r.Name == "PC-B"));
+            var verOnly = OsServicingReadinessAnalyzer.BuildVersionSlices(osRes.Rows.Where(r => r.Name == "PC-A"));
+            Assert.Equal(1, readyOnly.Sum(s => s.Value));
+            Assert.Equal(1, servOnly.Sum(s => s.Value));
+            Assert.Equal("Win10 22H2", verOnly.Single().Key);
+
+            var blRows = new[]
+            {
+                new ComplianceBaselineDeviceRow { DeviceName = "PC-1", BaselineName = "B1", ComplianceState = "Compliant" },
+                new ComplianceBaselineDeviceRow { DeviceName = "PC-2", BaselineName = "B2", ComplianceState = "Non-Compliant" }
+            };
+            Assert.Equal(1, ComplianceBaselineAnalyzer.BuildComplianceSlices(blRows.Skip(1)).Sum(s => s.Value));
+            Assert.Equal("B2", ComplianceBaselineAnalyzer.BuildBaselineNonComplianceSlices(blRows.Skip(1)).Single().Key);
+
+            var bSnap = BoundaryAuditAnalyzer.Analyze(
+                new[] { new BoundaryGroupAuditRow { GroupId = "1", GroupName = "HQ", SiteSystemCount = 1 } },
+                new[]
+                {
+                    new BoundaryItemRow { BoundaryId = "10", DisplayName = "Assigned", BoundaryType = "IP Subnet", Value = "10.0.1.0", GroupCount = 1 },
+                    new BoundaryItemRow { BoundaryId = "11", DisplayName = "Orphan", BoundaryType = "IP Subnet", Value = "192.168.1.0", GroupCount = 0 }
+                },
+                Array.Empty<(string, string, string[], string[], string)>());
+            Assert.Equal("Unassigned", BoundaryAuditAnalyzer.BuildBoundaryHealthSlices(bSnap.Boundaries.Where(b => b.BoundaryId == "11")).Single().Key);
+
+            var siteComps = new[] { new SiteComponentStatusRow { Status = "Critical" }, new SiteComponentStatusRow { Status = "Healthy" } };
+            var siteSys = new[] { new SiteSystemHealthRow { DiskHealth = "Warning (<=20%)" }, new SiteSystemHealthRow { DiskHealth = "Healthy (>20%)" } };
+            Assert.Equal("Critical", SiteHealthAnalyzer.BuildComponentStatusSlices(siteComps.Take(1)).Single(s => s.Value > 0).Key);
+            Assert.Equal("Warning (<=20%)", SiteHealthAnalyzer.BuildDiskHealthSlices(siteSys.Take(1)).Single(s => s.Value > 0).Key);
+
+            var updRes = SoftwareUpdatesAnalyzer.Analyze(
+                new[]
+                {
+                    new TargetDevice { ResourceId = "1", Name = "PC-1" },
+                    new TargetDevice { ResourceId = "2", Name = "PC-2" }
+                },
+                new[]
+                {
+                    new RawDeviceUpdateRecord { ResourceId = "1", DeviceName = "PC-1", StatusCode = 3, Classification = "Security Updates", IsDeployed = true },
+                    new RawDeviceUpdateRecord { ResourceId = "2", DeviceName = "PC-2", StatusCode = 2, Classification = "Security Updates", IsDeployed = true }
+                },
+                new SoftwareUpdatesFilter { LimitToDeployedUpdates = false, UpdatesOlderThanDays = 0, IncludeSecurityUpdates = true },
+                nowUtc: now);
+            var nonCompRows = updRes.DeviceRows.Where(r => r.DeviceName == "PC-2").ToList();
+            Assert.Equal("NonCompliant", SoftwareUpdatesAnalyzer.BuildComplianceSlices(nonCompRows).Single(s => s.Value > 0).Key);
+            Assert.Equal("Security", SoftwareUpdatesAnalyzer.BuildMissingByCategorySlices(nonCompRows).Single(s => s.Value > 0).Key);
         }
     }
 }

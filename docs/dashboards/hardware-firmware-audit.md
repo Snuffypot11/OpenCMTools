@@ -34,14 +34,14 @@ Click **Scan** to query ConfigMgr hardware inventory (`SMS_G_System_COMPUTER_SYS
    - **TPM Status**
    - **BIOS Version**
    - **OS Version**
-2. **Pie Chart & Nested Filtering:**
-   - By default, clicking a slice filters the device table to that single attribute.
-   - Check **Nested Filtering** to stack filters cumulatively across multiple charts (for example: `Chassis = Laptop` → `Manufacturer = Dell` → `Storage Free % = Critical (< 10%)`).
+2. **Nested Pie Chart Filtering *(Always On)*:**
+   - Clicking slices across multiple visible charts cumulatively stacks filters (for example: `Chassis = Laptop` → `Manufacturer = Dell` → `Storage Free % = Critical (< 10%)`), while each chart dynamically re-slices from the remaining active filters.
 3. **Per-Column Filtering *(Stacked With Pie Chart Filters)*:**
-   - Every column header includes a filter funnel icon on the right (while clicking the header text continues to sort normally — numerically for Memory, Storage, and Storage Free %).
+   - Every column header includes a filter funnel icon on the right (while clicking the header text continues to sort normally — numerically for Memory, Storage, and Storage Free %, and chronologically for BIOS Date).
    - **Text & Distinct Values Columns:** Search substring text and/or multi-select distinct values (with live counts narrowed by active pie filters and other active column filters).
-   - **Numeric Range Columns (`Storage Free (%)`, `Memory (GB)`, `Storage (GB)`):** Click quick range presets (such as `< 10%`, `< 20%`, `10-25%`, `25-50%`, `>= 50%`) or enter custom **Min** / **Max** bounds (with an option to include/exclude `Unknown` / blank values, plus drive-letter text filtering on `Storage (GB)`).
-   - All active pie and column filters appear together in the bottom status bar and reset with a single click on **Clear Filters**.
+   - **Numeric Range Columns (`Storage Free (%)`, `Memory (GB)`, `Storage (GB)`):** Click quick range presets (such as `< 4 GB`, `4-8 GB`, `8-16 GB`, `16-32 GB`, `>= 32 GB` for Memory; `< 10%`, `< 20%`, `20-50%`, `>= 50%` for Storage Free %) or enter custom **Min** (`>=`/`>`) and **Max** (`<=`/`<`) bounds (with an option to include/exclude `Unknown` / blank values, plus drive-letter text filtering on `Storage (GB)`).
+   - **Date Range Column (`BIOS Date`):** Filter before, after, or between calendar dates (`>=`/`>` and `<=`/`<`, with an option to include/exclude `Unknown` / blank dates).
+   - All active pie and column filters appear together in the bottom status bar and reset with a single click on **Clear Filters** in the bottom footer bar.
 
 ---
 

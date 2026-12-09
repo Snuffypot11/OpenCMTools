@@ -76,6 +76,33 @@ namespace OpenCMTools.Core.Analytics
                 });
             }
 
+            return new LapsDashboardScanResult
+            {
+                Rows = rows,
+                PasswordInAdSlices = BuildPasswordSlices(rows),
+                ClientInstallStateSlices = BuildClientInstallStateSlices(rows),
+                Errors = errors?.ToList() ?? new List<DeviceErrorEntry>()
+            };
+        }
+
+        public static List<PieSliceData> BuildPasswordSlices(IEnumerable<LapsDashboardRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<LapsDashboardRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "WithPassword", Label = "Computers with LAPS Password", Value = list.Count(r => r.HasLapsPassword), ColorHex = "#7CC6E8" },
+                new PieSliceData { Key = "WithoutPassword", Label = "Computers without LAPS Password", Value = list.Count(r => !r.HasLapsPassword), ColorHex = "#F28B82" }
+            };
+        }
+
+        public static List<PieSliceData> BuildClientInstallStateSlices(IEnumerable<LapsDashboardRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<LapsDashboardRow>()).ToList();
+            int x64Count = list.Count(r => r.ClientInstallState == LapsClientInstallState.X64Installed);
+            int x86Count = list.Count(r => r.ClientInstallState == LapsClientInstallState.X86Installed);
+            int builtInCount = list.Count(r => r.ClientInstallState == LapsClientInstallState.WindowsBuiltIn);
+            int noClientCount = list.Count(r => r.ClientInstallState == LapsClientInstallState.NotInstalled);
+
             var clientSlices = new List<PieSliceData>
             {
                 new PieSliceData { Key = nameof(LapsClientInstallState.X64Installed), Label = "Computers with x64 LAPS Client Installed", Value = x64Count, ColorHex = "#7CC6E8" },
@@ -86,18 +113,7 @@ namespace OpenCMTools.Core.Analytics
                 clientSlices.Add(new PieSliceData { Key = nameof(LapsClientInstallState.WindowsBuiltIn), Label = "Computers with Windows Built-in LAPS", Value = builtInCount, ColorHex = "#81C784" });
             }
             clientSlices.Add(new PieSliceData { Key = nameof(LapsClientInstallState.NotInstalled), Label = "No LAPS Client Installed", Value = noClientCount, ColorHex = "#F28B82" });
-
-            return new LapsDashboardScanResult
-            {
-                Rows = rows,
-                PasswordInAdSlices = new List<PieSliceData>
-                {
-                    new PieSliceData { Key = "WithPassword", Label = "Computers with LAPS Password", Value = withPassword, ColorHex = "#7CC6E8" },
-                    new PieSliceData { Key = "WithoutPassword", Label = "Computers without LAPS Password", Value = withoutPassword, ColorHex = "#F28B82" }
-                },
-                ClientInstallStateSlices = clientSlices,
-                Errors = errors?.ToList() ?? new List<DeviceErrorEntry>()
-            };
+            return clientSlices;
         }
     }
 }

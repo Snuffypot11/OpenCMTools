@@ -155,18 +155,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             }
         }
 
-        private void NestedFiltering_Changed(object sender, RoutedEventArgs e)
-        {
-            if (!IsLoaded) return;
-            if (NestedFilteringCheck.IsChecked != true && _activeFilters.Count > 1)
-            {
-                var last = _activeFilters.Last();
-                _activeFilters.Clear();
-                _activeFilters[last.Key] = last.Value;
-            }
-            RefreshChartsAndGrid();
-        }
-
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshChartsAndGrid();
 
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
@@ -209,12 +197,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private void OnChartSliceClicked(Office365AuditDimension dim, PieSliceData? slice)
         {
-            bool nested = NestedFilteringCheck.IsChecked == true;
-            if (!nested)
-            {
-                _activeFilters.Clear();
-            }
-
             if (slice == null)
             {
                 _activeFilters.Remove(dim);
@@ -241,7 +223,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
         private void RefreshChartsAndGrid()
         {
-            bool nested = NestedFilteringCheck.IsChecked == true;
             var searchFiltered = ApplySearchFilter(_allRows);
             var columnFiltered = _columnFilterManager.ApplyFilters(searchFiltered);
             var filteredRows = Office365AppsAnalyzer.ApplyFilters(columnFiltered, _activeFilters);
@@ -252,7 +233,7 @@ namespace OpenCMTools.UI.Views.Dashboards
                 var chart = kv.Value;
 
                 List<Office365ClientRow> sourceForChart;
-                if (nested && _activeFilters.Count > 0)
+                if (_activeFilters.Count > 0)
                 {
                     var otherFilters = _activeFilters
                         .Where(f => f.Key != dim)

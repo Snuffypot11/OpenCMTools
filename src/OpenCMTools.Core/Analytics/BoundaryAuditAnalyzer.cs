@@ -181,12 +181,7 @@ namespace OpenCMTools.Core.Analytics
                 CoveredClients = coveredClients
             };
 
-            snapshot.BoundaryHealthSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "OK", Label = "Healthy Boundaries", Value = boundaryList.Count(b => b.OverlapStatus == "OK"), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Overlapping", Label = "Overlapping / Multi-Group", Value = boundaryList.Count(b => b.OverlapStatus == "Overlapping"), ColorHex = "#F56565" },
-                new PieSliceData { Key = "Unassigned", Label = "Unassigned Boundaries", Value = boundaryList.Count(b => b.OverlapStatus == "Unassigned"), ColorHex = "#ECC94B" }
-            }.Where(s => s.Value > 0).ToList();
+            snapshot.BoundaryHealthSlices = BuildBoundaryHealthSlices(boundaryList);
 
             snapshot.ClientCoverageSlices = new List<PieSliceData>
             {
@@ -195,6 +190,17 @@ namespace OpenCMTools.Core.Analytics
             }.Where(s => s.Value > 0).ToList();
 
             return snapshot;
+        }
+
+        public static List<PieSliceData> BuildBoundaryHealthSlices(IEnumerable<BoundaryItemRow> boundaries)
+        {
+            var list = (boundaries ?? Enumerable.Empty<BoundaryItemRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "OK", Label = "Healthy Boundaries", Value = list.Count(b => b.OverlapStatus == "OK"), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Overlapping", Label = "Overlapping / Multi-Group", Value = list.Count(b => b.OverlapStatus == "Overlapping"), ColorHex = "#F56565" },
+                new PieSliceData { Key = "Unassigned", Label = "Unassigned Boundaries", Value = list.Count(b => b.OverlapStatus == "Unassigned"), ColorHex = "#ECC94B" }
+            }.Where(s => s.Value > 0).ToList();
         }
 
         public static bool TryParseIpRange(string? value, out uint start, out uint end)
