@@ -50,7 +50,6 @@
 
     <!-- Filter Strip -->
     <DockPanel Grid.Row="2" Margin="0,0,0,8">
-      <Button x:Name="ClearFiltersButton" DockPanel.Dock="Right" Content="Clear Filters" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
         <ComboBox x:Name="TypeFilterCombo" Width="130" Margin="0,0,12,0" SelectionChanged="Filter_Changed">
@@ -78,14 +77,14 @@
         <DataGridTextColumn Header="Software / Deployment" Binding="{Binding SoftwareName}" Width="220" />
         <DataGridTextColumn Header="Type" Binding="{Binding DeploymentTypeLabel}" Width="105" />
         <DataGridTextColumn Header="Collection" Binding="{Binding CollectionName}" Width="175" />
-        <DataGridTextColumn Header="Intent" Binding="{Binding IntentLabel}" Width="80" />
-        <DataGridTextColumn Header="Targeted" Binding="{Binding TargetedCount}" Width="75" />
-        <DataGridTextColumn Header="Success" Binding="{Binding SuccessCount}" Width="70" />
-        <DataGridTextColumn Header="In Progress" Binding="{Binding InProgressCount}" Width="85" />
-        <DataGridTextColumn Header="Errors" Binding="{Binding ErrorCount}" Width="65" />
-        <DataGridTextColumn Header="Req. Not Met" Binding="{Binding RequirementsNotMetCount}" Width="90" />
-        <DataGridTextColumn Header="Unknown" Binding="{Binding UnknownCount}" Width="75" />
-        <DataGridTextColumn Header="Compliance %" Binding="{Binding CompliancePercent, StringFormat={}{0:0.0}%}" Width="95" />
+        <DataGridTextColumn Header="Intent" Binding="{Binding IntentLabel}" Width="90" />
+        <DataGridTextColumn Header="Targeted" Binding="{Binding TargetedCount}" Width="90" />
+        <DataGridTextColumn Header="Success" Binding="{Binding SuccessCount}" Width="85" />
+        <DataGridTextColumn Header="In Progress" Binding="{Binding InProgressCount}" Width="100" />
+        <DataGridTextColumn Header="Errors" Binding="{Binding ErrorCount}" Width="80" />
+        <DataGridTextColumn Header="Req. Not Met" Binding="{Binding RequirementsNotMetCount}" Width="108" />
+        <DataGridTextColumn Header="Unknown" Binding="{Binding UnknownCount}" Width="92" />
+        <DataGridTextColumn Header="Compliance %" Binding="{Binding CompliancePercent, StringFormat={}{0:0.0}%}" Width="115" />
         <DataGridTextColumn Header="Deployment ID" Binding="{Binding DeploymentId}" Width="115" />
       </DataGrid.Columns>
     </DataGrid>
@@ -93,6 +92,7 @@
     <DockPanel Grid.Row="4">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
         <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
         <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
       </StackPanel>
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />

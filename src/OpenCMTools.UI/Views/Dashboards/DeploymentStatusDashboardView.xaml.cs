@@ -12,6 +12,7 @@ using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -27,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private List<DeploymentSummaryRow> _allDeployments = new List<DeploymentSummaryRow>();
         private string? _healthFilter;
         private string? _typeSliceFilter;
+        private readonly DataGridColumnFilterManager<DeploymentSummaryRow> _columnFilterManager;
 
         public DeploymentStatusDashboardView(
             ISmsProviderClient smsClient,
@@ -45,8 +47,91 @@ namespace OpenCMTools.UI.Views.Dashboards
             ErrorDrawer.Errors = _errors;
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
+            _columnFilterManager = new DataGridColumnFilterManager<DeploymentSummaryRow>(
+                DeploymentsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredDeployments,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<DeploymentSummaryRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "SoftwareName", HeaderText = "Software / Deployment", TextSelector = r => r.SoftwareName },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "DeploymentTypeLabel", HeaderText = "Type", TextSelector = r => r.DeploymentTypeLabel },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "CollectionName", HeaderText = "Collection", TextSelector = r => r.CollectionName },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "IntentLabel", HeaderText = "Intent", TextSelector = r => r.IntentLabel },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "TargetedCount",
+                    HeaderText = "Targeted",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.TargetedCount.ToString(),
+                    NumericSelector = r => r.TargetedCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "SuccessCount",
+                    HeaderText = "Success",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.SuccessCount.ToString(),
+                    NumericSelector = r => r.SuccessCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "InProgressCount",
+                    HeaderText = "In Progress",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.InProgressCount.ToString(),
+                    NumericSelector = r => r.InProgressCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "ErrorCount",
+                    HeaderText = "Errors",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.ErrorCount.ToString(),
+                    NumericSelector = r => r.ErrorCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "RequirementsNotMetCount",
+                    HeaderText = "Req. Not Met",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.RequirementsNotMetCount.ToString(),
+                    NumericSelector = r => r.RequirementsNotMetCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "UnknownCount",
+                    HeaderText = "Unknown",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = r => r.UnknownCount.ToString(),
+                    NumericSelector = r => r.UnknownCount
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow>
+                {
+                    ColumnKey = "CompliancePercent",
+                    HeaderText = "Compliance %",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    HardMax = 100,
+                    UnitSuffix = "%",
+                    TextSelector = r => $"{r.CompliancePercent:0.0}%",
+                    NumericSelector = r => r.CompliancePercent,
+                    RangePresets = ColumnFilterPresets.DeploymentCompliancePercent()
+                },
+                new ColumnFilterDefinition<DeploymentSummaryRow> { ColumnKey = "DeploymentId", HeaderText = "Deployment ID", TextSelector = r => r.DeploymentId }
+            };
 
         private async Task LoadAsync()
         {
@@ -64,11 +149,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             {
                 var snap = await _smsClient.GetDeploymentStatusSnapshotAsync(_smsServer, _siteCode);
                 _allDeployments = snap.Deployments;
-
-                HealthChart.SelectedSliceKey = _healthFilter;
-                TypeChart.SelectedSliceKey = _typeSliceFilter;
-                HealthChart.Slices = snap.HealthSlices;
-                TypeChart.Slices = snap.TypeSlices;
 
                 foreach (var err in snap.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -111,23 +191,47 @@ namespace OpenCMTools.UI.Views.Dashboards
             TypeChart.SelectedSliceKey = null;
             TypeFilterCombo.SelectedIndex = 0;
             SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
+        }
+
+        private IEnumerable<DeploymentSummaryRow> GetPreColumnFilteredDeployments()
+        {
+            var comboType = (TypeFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            var effectiveType = !string.IsNullOrWhiteSpace(_typeSliceFilter) ? _typeSliceFilter : comboType;
+            return DeploymentStatusAnalyzer.Filter(_allDeployments, effectiveType, _healthFilter, SearchBox.Text);
         }
 
         private void ApplyFilters()
         {
             var comboType = (TypeFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
             var effectiveType = !string.IsNullOrWhiteSpace(_typeSliceFilter) ? _typeSliceFilter : comboType;
-            var filtered = DeploymentStatusAnalyzer.Filter(_allDeployments, effectiveType, _healthFilter, SearchBox.Text);
+
+            var searchAndCol = _columnFilterManager.ApplyFilters(
+                DeploymentStatusAnalyzer.Filter(_allDeployments, null, null, SearchBox.Text));
+
+            HealthChart.SelectedSliceKey = _healthFilter;
+            HealthChart.Slices = DeploymentStatusAnalyzer.BuildHealthSlices(
+                DeploymentStatusAnalyzer.Filter(searchAndCol, effectiveType, null, null));
+
+            TypeChart.SelectedSliceKey = _typeSliceFilter;
+            TypeChart.Slices = DeploymentStatusAnalyzer.BuildTypeSlices(
+                DeploymentStatusAnalyzer.Filter(searchAndCol, null, _healthFilter, null));
+
+            var filtered = DeploymentStatusAnalyzer.Filter(searchAndCol, effectiveType, _healthFilter, null);
             DeploymentsGrid.ItemsSource = filtered;
 
+            var colSummary = _columnFilterManager.GetActiveSummary();
             bool hasFilter = !string.IsNullOrWhiteSpace(_healthFilter) ||
                              !string.IsNullOrWhiteSpace(_typeSliceFilter) ||
                              (!string.IsNullOrWhiteSpace(comboType) && !string.Equals(comboType, "All", StringComparison.OrdinalIgnoreCase)) ||
-                             !string.IsNullOrWhiteSpace(SearchBox.Text);
+                             !string.IsNullOrWhiteSpace(SearchBox.Text) ||
+                             _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allDeployments.Count} deployment(s) (double-click a row for asset details)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allDeployments.Count} deployment(s) (double-click a row for asset details)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allDeployments.Count} deployment(s)")
                 : $"Showing all {filtered.Count} deployment(s) (double-click a row for asset details)";
         }
 

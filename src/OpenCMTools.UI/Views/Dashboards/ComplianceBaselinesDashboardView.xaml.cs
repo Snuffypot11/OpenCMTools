@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
@@ -24,8 +25,10 @@ namespace OpenCMTools.UI.Views.Dashboards
         private readonly ObservableCollection<DeviceErrorEntry> _errors = new ObservableCollection<DeviceErrorEntry>();
 
         private List<ComplianceBaselineDeviceRow> _allRows = new List<ComplianceBaselineDeviceRow>();
+        private List<ComplianceBaselineSummary> _baselines = new List<ComplianceBaselineSummary>();
         private string? _stateFilter;
         private string? _baselineSliceFilter;
+        private readonly DataGridColumnFilterManager<ComplianceBaselineDeviceRow> _columnFilterManager;
 
         public ComplianceBaselinesDashboardView(
             ISmsProviderClient smsClient,
@@ -48,8 +51,28 @@ namespace OpenCMTools.UI.Views.Dashboards
             BaselineFilterCombo.Items.Add("All Baselines");
             BaselineFilterCombo.SelectedIndex = 0;
 
+            _columnFilterManager = new DataGridColumnFilterManager<ComplianceBaselineDeviceRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredRows,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<ComplianceBaselineDeviceRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "DeviceName", HeaderText = "Device Name", TextSelector = r => r.DeviceName },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "BaselineName", HeaderText = "Baseline Name", TextSelector = r => r.BaselineName },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "CollectionName", HeaderText = "Collection", TextSelector = r => r.CollectionName },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "ComplianceState", HeaderText = "Compliance State", TextSelector = r => r.ComplianceState },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "NonCompliantRules", HeaderText = "Non-Compliant Rule / CI", TextSelector = r => r.NonCompliantRules },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "ErrorCodeHex", HeaderText = "Error Hex", TextSelector = r => r.ErrorCodeHex },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "ErrorDescription", HeaderText = "Error Description", TextSelector = r => r.ErrorDescription },
+                new ColumnFilterDefinition<ComplianceBaselineDeviceRow> { ColumnKey = "LastComplianceTime", HeaderText = "Last Evaluated", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastComplianceTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -83,12 +106,14 @@ namespace OpenCMTools.UI.Views.Dashboards
             _errors.Clear();
             _stateFilter = null;
             _baselineSliceFilter = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
                 var selectedCols = CollectionDropdown.GetSelectedKeys();
                 var result = await _smsClient.GetComplianceBaselinesAsync(_smsServer, _siteCode, selectedCols);
                 _allRows = result.DeviceRows;
+                _baselines = result.Baselines;
 
                 BaselineFilterCombo.Items.Clear();
                 BaselineFilterCombo.Items.Add("All Baselines");
@@ -102,11 +127,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                     BaselineFilterCombo.Items.Add(name);
                 }
                 BaselineFilterCombo.SelectedIndex = 0;
-
-                ComplianceChart.SelectedSliceKey = null;
-                BaselineIssuesChart.SelectedSliceKey = null;
-                ComplianceChart.Slices = result.ComplianceSlices;
-                BaselineIssuesChart.Slices = result.BaselineNonComplianceSlices;
 
                 foreach (var err in result.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -147,23 +167,18 @@ namespace OpenCMTools.UI.Views.Dashboards
             BaselineIssuesChart.SelectedSliceKey = null;
             BaselineFilterCombo.SelectedIndex = 0;
             SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
         }
 
-        private void ApplyFilters()
+        private IEnumerable<ComplianceBaselineDeviceRow> ApplySearchAndComboBaseline(IEnumerable<ComplianceBaselineDeviceRow> rows)
         {
-            IEnumerable<ComplianceBaselineDeviceRow> q = _allRows;
-
-            if (!string.IsNullOrWhiteSpace(_stateFilter))
-                q = q.Where(r => string.Equals(r.ComplianceState, _stateFilter, StringComparison.OrdinalIgnoreCase));
-
+            var q = rows;
             var comboBaseline = BaselineFilterCombo.SelectedItem as string;
-            var effectiveBaseline = !string.IsNullOrWhiteSpace(_baselineSliceFilter)
-                ? _baselineSliceFilter
-                : (string.Equals(comboBaseline, "All Baselines", StringComparison.OrdinalIgnoreCase) ? null : comboBaseline);
-
-            if (!string.IsNullOrWhiteSpace(effectiveBaseline))
-                q = q.Where(r => string.Equals(r.BaselineName, effectiveBaseline, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(comboBaseline) && !string.Equals(comboBaseline, "All Baselines", StringComparison.OrdinalIgnoreCase))
+            {
+                q = q.Where(r => string.Equals(r.BaselineName, comboBaseline, StringComparison.OrdinalIgnoreCase));
+            }
 
             var search = SearchBox.Text?.Trim();
             if (!string.IsNullOrWhiteSpace(search))
@@ -175,13 +190,50 @@ namespace OpenCMTools.UI.Views.Dashboards
                     r.ErrorDescription.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
-            var filtered = q.ToList();
+            return q;
+        }
+
+        private IEnumerable<ComplianceBaselineDeviceRow> FilterByStateSlice(IEnumerable<ComplianceBaselineDeviceRow> rows) =>
+            string.IsNullOrWhiteSpace(_stateFilter)
+                ? rows
+                : rows.Where(r => string.Equals(r.ComplianceState, _stateFilter, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<ComplianceBaselineDeviceRow> FilterByBaselineSlice(IEnumerable<ComplianceBaselineDeviceRow> rows) =>
+            string.IsNullOrWhiteSpace(_baselineSliceFilter)
+                ? rows
+                : rows.Where(r => string.Equals(r.BaselineName, _baselineSliceFilter, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<ComplianceBaselineDeviceRow> GetPreColumnFilteredRows() =>
+            FilterByStateSlice(FilterByBaselineSlice(ApplySearchAndComboBaseline(_allRows)));
+
+        private void ApplyFilters()
+        {
+            var baseSearchAndCol = _columnFilterManager.ApplyFilters(ApplySearchAndComboBaseline(_allRows));
+            var fallback = _allRows.Count == 0 ? _baselines : null;
+
+            ComplianceChart.SelectedSliceKey = _stateFilter;
+            ComplianceChart.Slices = ComplianceBaselineAnalyzer.BuildComplianceSlices(FilterByBaselineSlice(baseSearchAndCol), fallback);
+
+            BaselineIssuesChart.SelectedSliceKey = _baselineSliceFilter;
+            BaselineIssuesChart.Slices = ComplianceBaselineAnalyzer.BuildBaselineNonComplianceSlices(FilterByStateSlice(baseSearchAndCol), fallback);
+
+            var filtered = FilterByStateSlice(FilterByBaselineSlice(baseSearchAndCol)).ToList();
             ResultsGrid.ItemsSource = filtered;
 
-            bool hasFilter = !string.IsNullOrWhiteSpace(_stateFilter) || !string.IsNullOrWhiteSpace(effectiveBaseline) || !string.IsNullOrWhiteSpace(search);
+            var comboBaseline = BaselineFilterCombo.SelectedItem as string;
+            var effectiveBaseline = !string.IsNullOrWhiteSpace(_baselineSliceFilter)
+                ? _baselineSliceFilter
+                : (string.Equals(comboBaseline, "All Baselines", StringComparison.OrdinalIgnoreCase) ? null : comboBaseline);
+            var search = SearchBox.Text?.Trim();
+            var colSummary = _columnFilterManager.GetActiveSummary();
+
+            bool hasFilter = !string.IsNullOrWhiteSpace(_stateFilter) || !string.IsNullOrWhiteSpace(effectiveBaseline) ||
+                             !string.IsNullOrWhiteSpace(search) || _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allRows.Count} compliance record(s)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allRows.Count} compliance record(s)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allRows.Count} compliance record(s)")
                 : $"Showing all {filtered.Count} compliance record(s)";
         }
 

@@ -51,19 +51,7 @@
         <TextBox x:Name="SearchBox" Width="135" Padding="5,3" Margin="0,0,8,0" TextChanged="SearchBox_TextChanged" />
         <Button x:Name="ScanButton" Content="Scan" Width="85" Style="{DynamicResource PrimaryButton}" Click="Scan_Click" />
         <Border Width="1" Background="{DynamicResource BorderBrushSubtle}" Margin="10,3" />
-        <Button Content="Select Charts" Style="{DynamicResource StandardButton}" Margin="0,0,10,0" Click="SelectCharts_Click" />
-        <CheckBox x:Name="NestedFilteringCheck"
-                  Content="Nested Filtering"
-                  IsChecked="True"
-                  VerticalAlignment="Center"
-                  Checked="NestedFiltering_Changed"
-                  Unchecked="NestedFiltering_Changed" />
-        <Button x:Name="ClearFiltersButton"
-                Content="Clear Filters"
-                Margin="10,0,0,0"
-                Visibility="Collapsed"
-                Style="{DynamicResource StandardButton}"
-                Click="ClearFilters_Click" />
+        <Button Content="Select Charts" Style="{DynamicResource StandardButton}" Click="SelectCharts_Click" />
       </StackPanel>
     </Grid>
 
@@ -94,12 +82,12 @@
         <DataGridTextColumn Header="Update Channel" Binding="{Binding Channel}" Width="185" />
         <DataGridTextColumn Header="Installed Version" Binding="{Binding VersionToReport}" Width="125" />
         <DataGridTextColumn Header="Channel Latest" Binding="{Binding LatestKnownChannelVersion}" Width="125" />
-        <DataGridTextColumn Header="Update Currency" Binding="{Binding UpdateCurrency}" Width="105" />
-        <DataGridTextColumn Header="Ref Source" Binding="{Binding VersionSource}" Width="95" />
-        <DataGridTextColumn Header="Arch" Binding="{Binding Platform}" Width="65" />
+        <DataGridTextColumn Header="Update Currency" Binding="{Binding UpdateCurrency}" Width="120" />
+        <DataGridTextColumn Header="Ref Source" Binding="{Binding VersionSource}" Width="105" />
+        <DataGridTextColumn Header="Arch" Binding="{Binding Platform}" Width="78" />
         <DataGridTextColumn Header="ConfigMgr Managed" Binding="{Binding OfficeMgmtCom}" Width="140" />
-        <DataGridTextColumn Header="Updates Enabled" Binding="{Binding UpdatesEnabled}" Width="105" />
-        <DataGridTextColumn Header="Shared Comp. Lic." Binding="{Binding SharedComputerLicensing}" Width="110" />
+        <DataGridTextColumn Header="Updates Enabled" Binding="{Binding UpdatesEnabled}" Width="120" />
+        <DataGridTextColumn Header="Shared Comp. Lic." Binding="{Binding SharedComputerLicensing}" Width="128" />
         <DataGridTextColumn Header="Product Suite" Binding="{Binding ProductSuiteSummary}" Width="130" />
         <DataGridTextColumn Header="Release IDs" Binding="{Binding ProductReleaseIds}" Width="*" MinWidth="170" />
       </DataGrid.Columns>
@@ -108,6 +96,7 @@
     <DockPanel Grid.Row="4">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
         <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
         <Button Content="Add Filtered to Collection" Margin="0,0,8,0" Style="{DynamicResource StandardButton}" Click="AddFilteredToCollection_Click" />
         <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
       </StackPanel>

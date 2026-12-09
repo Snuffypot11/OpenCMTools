@@ -135,26 +135,36 @@ namespace OpenCMTools.Core.Analytics
             {
                 Components = compList,
                 SiteSystems = sysList,
-                SupSyncStatuses = supList
+                SupSyncStatuses = supList,
+                ComponentStatusSlices = BuildComponentStatusSlices(compList),
+                DiskHealthSlices = BuildDiskHealthSlices(sysList)
             };
 
-            snap.ComponentStatusSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "OK", Label = "OK", Value = compList.Count(c => c.Status == "OK"), ColorHex = "#48BB78" },
-                new PieSliceData { Key = "Warning", Label = "Warning", Value = compList.Count(c => c.Status == "Warning"), ColorHex = "#ECC94B" },
-                new PieSliceData { Key = "Critical", Label = "Critical", Value = compList.Count(c => c.Status == "Critical"), ColorHex = "#F56565" }
-            }.Where(s => s.Value > 0).ToList();
-
-            snap.DiskHealthSlices = new List<PieSliceData>
-            {
-                new PieSliceData { Key = "Healthy (>20%)", Label = "Healthy (>20% Free)", Value = sysList.Count(s => s.DiskHealth == "Healthy (>20%)"), ColorHex = "#3182CE" },
-                new PieSliceData { Key = "Auto-Growth (OK)", Label = "SQL Auto-Growth (OK)", Value = sysList.Count(s => s.DiskHealth == "Auto-Growth (OK)"), ColorHex = "#38B2AC" },
-                new PieSliceData { Key = "Warning (<=20%)", Label = "Low Space (<=20%)", Value = sysList.Count(s => s.DiskHealth == "Warning (<=20%)"), ColorHex = "#ECC94B" },
-                new PieSliceData { Key = "Critical (<=10%)", Label = "Critical Space (<=10%)", Value = sysList.Count(s => s.DiskHealth == "Critical (<=10%)"), ColorHex = "#F56565" },
-                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = sysList.Count(s => s.DiskHealth == "Unknown"), ColorHex = "#A0AEC0" }
-            }.Where(s => s.Value > 0).ToList();
-
             return snap;
+        }
+
+        public static List<PieSliceData> BuildComponentStatusSlices(IEnumerable<SiteComponentStatusRow> components)
+        {
+            var list = (components ?? Enumerable.Empty<SiteComponentStatusRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "OK", Label = "OK", Value = list.Count(c => c.Status == "OK"), ColorHex = "#48BB78" },
+                new PieSliceData { Key = "Warning", Label = "Warning", Value = list.Count(c => c.Status == "Warning"), ColorHex = "#ECC94B" },
+                new PieSliceData { Key = "Critical", Label = "Critical", Value = list.Count(c => c.Status == "Critical"), ColorHex = "#F56565" }
+            }.Where(s => s.Value > 0).ToList();
+        }
+
+        public static List<PieSliceData> BuildDiskHealthSlices(IEnumerable<SiteSystemHealthRow> siteSystems)
+        {
+            var list = (siteSystems ?? Enumerable.Empty<SiteSystemHealthRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Healthy (>20%)", Label = "Healthy (>20% Free)", Value = list.Count(s => s.DiskHealth == "Healthy (>20%)"), ColorHex = "#3182CE" },
+                new PieSliceData { Key = "Auto-Growth (OK)", Label = "SQL Auto-Growth (OK)", Value = list.Count(s => s.DiskHealth == "Auto-Growth (OK)"), ColorHex = "#38B2AC" },
+                new PieSliceData { Key = "Warning (<=20%)", Label = "Low Space (<=20%)", Value = list.Count(s => s.DiskHealth == "Warning (<=20%)"), ColorHex = "#ECC94B" },
+                new PieSliceData { Key = "Critical (<=10%)", Label = "Critical Space (<=10%)", Value = list.Count(s => s.DiskHealth == "Critical (<=10%)"), ColorHex = "#F56565" },
+                new PieSliceData { Key = "Unknown", Label = "Unknown", Value = list.Count(s => s.DiskHealth == "Unknown"), ColorHex = "#A0AEC0" }
+            }.Where(s => s.Value > 0).ToList();
         }
     }
 }

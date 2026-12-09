@@ -102,21 +102,50 @@ namespace OpenCMTools.Core.Analytics
             return new SoftwareUpdatesAnalysisResult
             {
                 DeviceRows = deviceRows,
-                ComplianceSlices = new List<PieSliceData>
-                {
-                    new PieSliceData { Key = nameof(UpdateComplianceState.Compliant), Label = "Compliant", Value = compliant, ColorHex = "#7CC6E8" },
-                    new PieSliceData { Key = nameof(UpdateComplianceState.NonCompliant), Label = "NonCompliant", Value = nonCompliant, ColorHex = "#F28B82" },
-                    new PieSliceData { Key = nameof(UpdateComplianceState.Unknown), Label = "Unknown", Value = unknown, ColorHex = "#7E8C84" }
-                },
-                MissingByCategorySlices = new List<PieSliceData>
-                {
-                    new PieSliceData { Key = "Update Rollups", Label = "Update Rollups", Value = missingByCategory["Update Rollups"], ColorHex = "#A78BFA" },
-                    new PieSliceData { Key = "Definition", Label = "Definition", Value = missingByCategory["Definition"], ColorHex = "#B7E49E" },
-                    new PieSliceData { Key = "Critical", Label = "Critical", Value = missingByCategory["Critical"], ColorHex = "#9E9E9E" },
-                    new PieSliceData { Key = "Other", Label = "Other", Value = missingByCategory["Other"], ColorHex = "#80CBC4" },
-                    new PieSliceData { Key = "Security", Label = "Security", Value = missingByCategory["Security"], ColorHex = "#F48FB1" }
-                },
+                ComplianceSlices = BuildComplianceSlices(deviceRows),
+                MissingByCategorySlices = BuildMissingByCategorySlices(deviceRows),
                 Errors = errors?.ToList() ?? new List<DeviceErrorEntry>()
+            };
+        }
+
+        public static List<PieSliceData> BuildComplianceSlices(IEnumerable<DeviceUpdateComplianceRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<DeviceUpdateComplianceRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = nameof(UpdateComplianceState.Compliant), Label = "Compliant", Value = list.Count(r => r.ComplianceState == UpdateComplianceState.Compliant), ColorHex = "#7CC6E8" },
+                new PieSliceData { Key = nameof(UpdateComplianceState.NonCompliant), Label = "NonCompliant", Value = list.Count(r => r.ComplianceState == UpdateComplianceState.NonCompliant), ColorHex = "#F28B82" },
+                new PieSliceData { Key = nameof(UpdateComplianceState.Unknown), Label = "Unknown", Value = list.Count(r => r.ComplianceState == UpdateComplianceState.Unknown), ColorHex = "#7E8C84" }
+            };
+        }
+
+        public static List<PieSliceData> BuildMissingByCategorySlices(IEnumerable<DeviceUpdateComplianceRow> rows)
+        {
+            var missingByCategory = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Update Rollups"] = 0,
+                ["Definition"] = 0,
+                ["Critical"] = 0,
+                ["Other"] = 0,
+                ["Security"] = 0
+            };
+
+            foreach (var row in rows ?? Enumerable.Empty<DeviceUpdateComplianceRow>())
+            {
+                foreach (var m in row.MissingUpdates ?? Enumerable.Empty<RawDeviceUpdateRecord>())
+                {
+                    var cat = MapCategoryBucket(m.Classification);
+                    missingByCategory[cat] = missingByCategory.TryGetValue(cat, out var cur) ? cur + 1 : 1;
+                }
+            }
+
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = "Update Rollups", Label = "Update Rollups", Value = missingByCategory["Update Rollups"], ColorHex = "#A78BFA" },
+                new PieSliceData { Key = "Definition", Label = "Definition", Value = missingByCategory["Definition"], ColorHex = "#B7E49E" },
+                new PieSliceData { Key = "Critical", Label = "Critical", Value = missingByCategory["Critical"], ColorHex = "#9E9E9E" },
+                new PieSliceData { Key = "Other", Label = "Other", Value = missingByCategory["Other"], ColorHex = "#80CBC4" },
+                new PieSliceData { Key = "Security", Label = "Security", Value = missingByCategory["Security"], ColorHex = "#F48FB1" }
             };
         }
 

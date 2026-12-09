@@ -49,7 +49,6 @@
         <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
         <TextBox x:Name="SearchBox" Width="170" Padding="5,3" Margin="0,0,10,0" TextChanged="SearchBox_TextChanged" />
         <Button x:Name="ScanButton" Content="Scan" Width="85" Style="{DynamicResource PrimaryButton}" Click="Scan_Click" />
-        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="8,0,0,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       </StackPanel>
     </Grid>
 
@@ -90,13 +89,13 @@
         <DataGridTextColumn Header="Feature Version" Binding="{Binding DisplayVersion}" Width="125" />
         <DataGridTextColumn Header="OS Build" Binding="{Binding OsBuild}" Width="110" />
         <DataGridTextColumn Header="Servicing Status" Binding="{Binding ServicingStatusLabel}" Width="120" />
-        <DataGridTextColumn Header="EOS Date" Binding="{Binding EndOfServicingDate, StringFormat=yyyy-MM-dd}" Width="95" />
+        <DataGridTextColumn Header="EOS Date" Binding="{Binding EndOfServicingDate, StringFormat=yyyy-MM-dd}" Width="105" />
         <DataGridTextColumn Header="Lifecycle Source" Binding="{Binding LifecycleSource}" Width="115" />
         <DataGridTextColumn Header="Win11 Readiness" Binding="{Binding UpgradeReadinessLabel}" Width="135" />
         <DataGridTextColumn Header="TPM" Binding="{Binding TpmStatus}" Width="120" />
-        <DataGridTextColumn Header="Secure Boot" Binding="{Binding SecureBootStatus}" Width="95" />
-        <DataGridTextColumn Header="RAM (GB)" Binding="{Binding TotalRamGb, StringFormat=0.0}" Width="75" />
-        <DataGridTextColumn Header="Free C: (GB)" Binding="{Binding FreeDiskGb, StringFormat=0.0}" Width="85" />
+        <DataGridTextColumn Header="Secure Boot" Binding="{Binding SecureBootStatus}" Width="105" />
+        <DataGridTextColumn Header="RAM (GB)" Binding="{Binding TotalRamGb, StringFormat=0.0}" Width="95" />
+        <DataGridTextColumn Header="Free C: (GB)" Binding="{Binding FreeDiskGb, StringFormat=0.0}" Width="105" />
         <DataGridTextColumn Header="Blockers / Notes" Binding="{Binding BlockerReasons}" Width="*" MinWidth="180" />
       </DataGrid.Columns>
     </DataGrid>
@@ -104,6 +103,7 @@
     <DockPanel Grid.Row="4">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
         <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
         <Button Content="Add Filtered to Collection" Margin="0,0,8,0" Style="{DynamicResource StandardButton}" Click="AddFilteredToCollection_Click" />
         <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
       </StackPanel>

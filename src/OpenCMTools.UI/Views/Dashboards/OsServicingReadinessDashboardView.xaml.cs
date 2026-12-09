@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
@@ -27,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private string? _readinessFilter;
         private string? _servicingFilter;
         private string? _versionFilter;
+        private readonly DataGridColumnFilterManager<OsServicingReadinessRow> _columnFilterManager;
 
         public OsServicingReadinessDashboardView(
             ISmsProviderClient smsClient,
@@ -46,8 +48,51 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             CollectionDropdown.PlaceholderText = "Select ConfigMgr Collection(s) (blank = all devices)";
+            _columnFilterManager = new DataGridColumnFilterManager<OsServicingReadinessRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredRows,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadCollectionsAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<OsServicingReadinessRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "Name", HeaderText = "Device Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "DisplayVersion", HeaderText = "Feature Version", TextSelector = r => r.DisplayVersion },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "OsBuild", HeaderText = "OS Build", TextSelector = r => r.OsBuild },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "ServicingStatusLabel", HeaderText = "Servicing Status", TextSelector = r => r.ServicingStatusLabel },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "EndOfServicingDate", HeaderText = "EOS Date", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.EndOfServicingDate, DatePresets = ColumnFilterPresets.EosServicing() },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "LifecycleSource", HeaderText = "Lifecycle Source", TextSelector = r => r.LifecycleSource },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "UpgradeReadinessLabel", HeaderText = "Win11 Readiness", TextSelector = r => r.UpgradeReadinessLabel },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "TpmStatus", HeaderText = "TPM", TextSelector = r => r.TpmStatus },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "SecureBootStatus", HeaderText = "Secure Boot", TextSelector = r => r.SecureBootStatus },
+                new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "TotalRamGb",
+                    HeaderText = "RAM (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = r => r.TotalRamGb.HasValue ? r.TotalRamGb.Value.ToString("0.0") : string.Empty,
+                    NumericSelector = r => r.TotalRamGb,
+                    RangePresets = ColumnFilterPresets.MemoryGb()
+                },
+                new ColumnFilterDefinition<OsServicingReadinessRow>
+                {
+                    ColumnKey = "FreeDiskGb",
+                    HeaderText = "Free C: (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = r => r.FreeDiskGb.HasValue ? r.FreeDiskGb.Value.ToString("0.0") : string.Empty,
+                    NumericSelector = r => r.FreeDiskGb
+                },
+                new ColumnFilterDefinition<OsServicingReadinessRow> { ColumnKey = "BlockerReasons", HeaderText = "Blockers / Notes", TextSelector = r => r.BlockerReasons }
+            };
 
         private async Task LoadCollectionsAsync()
         {
@@ -82,6 +127,7 @@ namespace OpenCMTools.UI.Views.Dashboards
             _readinessFilter = null;
             _servicingFilter = null;
             _versionFilter = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -92,9 +138,6 @@ namespace OpenCMTools.UI.Views.Dashboards
                 ReadinessChart.SelectedSliceKey = null;
                 ServicingChart.SelectedSliceKey = null;
                 VersionChart.SelectedSliceKey = null;
-                ReadinessChart.Slices = result.ReadinessSlices;
-                ServicingChart.Slices = result.ServicingSlices;
-                VersionChart.Slices = result.VersionSlices;
 
                 foreach (var err in result.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -142,38 +185,69 @@ namespace OpenCMTools.UI.Views.Dashboards
             ReadinessChart.SelectedSliceKey = null;
             ServicingChart.SelectedSliceKey = null;
             VersionChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
             ApplyFilters();
         }
 
+        private IEnumerable<OsServicingReadinessRow> ApplySearchFilter(IEnumerable<OsServicingReadinessRow> rows)
+        {
+            var search = SearchBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(search)) return rows;
+            return rows.Where(r =>
+                r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.DisplayVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.OsBuild.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.BlockerReasons.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private static IEnumerable<OsServicingReadinessRow> ApplyChartFilters(
+            IEnumerable<OsServicingReadinessRow> rows,
+            string? readinessFilter,
+            string? servicingFilter,
+            string? versionFilter)
+        {
+            var q = rows;
+            if (!string.IsNullOrWhiteSpace(readinessFilter))
+                q = q.Where(r => string.Equals(r.UpgradeReadinessLabel, readinessFilter, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(servicingFilter))
+                q = q.Where(r => string.Equals(r.ServicingStatusLabel, servicingFilter, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(versionFilter))
+                q = q.Where(r => string.Equals(r.DisplayVersion, versionFilter, StringComparison.OrdinalIgnoreCase));
+            return q;
+        }
+
+        private IEnumerable<OsServicingReadinessRow> GetPreColumnFilteredRows() =>
+            ApplySearchFilter(ApplyChartFilters(_allRows, _readinessFilter, _servicingFilter, _versionFilter));
+
         private void ApplyFilters()
         {
-            IEnumerable<OsServicingReadinessRow> q = _allRows;
+            var searchAndCol = _columnFilterManager.ApplyFilters(ApplySearchFilter(_allRows));
 
-            if (!string.IsNullOrWhiteSpace(_readinessFilter))
-                q = q.Where(r => string.Equals(r.UpgradeReadinessLabel, _readinessFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_servicingFilter))
-                q = q.Where(r => string.Equals(r.ServicingStatusLabel, _servicingFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(_versionFilter))
-                q = q.Where(r => string.Equals(r.DisplayVersion, _versionFilter, StringComparison.OrdinalIgnoreCase));
+            ReadinessChart.SelectedSliceKey = _readinessFilter;
+            ReadinessChart.Slices = OsServicingReadinessAnalyzer.BuildReadinessSlices(
+                ApplyChartFilters(searchAndCol, null, _servicingFilter, _versionFilter));
 
-            var search = SearchBox.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                q = q.Where(r =>
-                    r.Name.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.DisplayVersion.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.OsBuild.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    r.BlockerReasons.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
-            }
+            ServicingChart.SelectedSliceKey = _servicingFilter;
+            ServicingChart.Slices = OsServicingReadinessAnalyzer.BuildServicingSlices(
+                ApplyChartFilters(searchAndCol, _readinessFilter, null, _versionFilter));
 
-            var filtered = q.ToList();
+            VersionChart.SelectedSliceKey = _versionFilter;
+            VersionChart.Slices = OsServicingReadinessAnalyzer.BuildVersionSlices(
+                ApplyChartFilters(searchAndCol, _readinessFilter, _servicingFilter, null));
+
+            var filtered = ApplyChartFilters(searchAndCol, _readinessFilter, _servicingFilter, _versionFilter).ToList();
             ResultsGrid.ItemsSource = filtered;
 
+            var search = SearchBox.Text?.Trim();
+            var colSummary = _columnFilterManager.GetActiveSummary();
             bool hasFilter = !string.IsNullOrWhiteSpace(_readinessFilter) || !string.IsNullOrWhiteSpace(_servicingFilter) ||
-                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search);
+                             !string.IsNullOrWhiteSpace(_versionFilter) || !string.IsNullOrWhiteSpace(search) ||
+                             _columnFilterManager.HasActiveFilters;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             FilterStatusText.Text = hasFilter
-                ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                ? (string.IsNullOrWhiteSpace(colSummary)
+                    ? $"Showing {filtered.Count} of {_allRows.Count} device(s)"
+                    : $"Filtered ({colSummary}): {filtered.Count} of {_allRows.Count} device(s)")
                 : $"Showing all {filtered.Count} device(s)";
         }
 

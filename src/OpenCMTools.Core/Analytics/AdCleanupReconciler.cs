@@ -93,13 +93,19 @@ namespace OpenCMTools.Core.Analytics
             return new AdCleanupScanResult
             {
                 Rows = rows,
-                ChartSlices = new List<PieSliceData>
-                {
-                    new PieSliceData { Key = nameof(DevicePresenceBucket.ConfigMgrOnly), Label = "ConfigMgr", Value = cmOnly, ColorHex = "#F7DC88" },
-                    new PieSliceData { Key = nameof(DevicePresenceBucket.Both), Label = "Both", Value = both, ColorHex = "#7CC6E8" },
-                    new PieSliceData { Key = nameof(DevicePresenceBucket.ActiveDirectoryOnly), Label = "Active Directory", Value = adOnly, ColorHex = "#F28B82" }
-                },
+                ChartSlices = BuildChartSlices(rows),
                 Errors = errors?.ToList() ?? new List<DeviceErrorEntry>()
+            };
+        }
+
+        public static List<PieSliceData> BuildChartSlices(IEnumerable<AdCleanupRow> rows)
+        {
+            var list = (rows ?? Enumerable.Empty<AdCleanupRow>()).ToList();
+            return new List<PieSliceData>
+            {
+                new PieSliceData { Key = nameof(DevicePresenceBucket.ConfigMgrOnly), Label = "ConfigMgr", Value = list.Count(r => r.Bucket == DevicePresenceBucket.ConfigMgrOnly), ColorHex = "#F7DC88" },
+                new PieSliceData { Key = nameof(DevicePresenceBucket.Both), Label = "Both", Value = list.Count(r => r.Bucket == DevicePresenceBucket.Both), ColorHex = "#7CC6E8" },
+                new PieSliceData { Key = nameof(DevicePresenceBucket.ActiveDirectoryOnly), Label = "Active Directory", Value = list.Count(r => r.Bucket == DevicePresenceBucket.ActiveDirectoryOnly), ColorHex = "#F28B82" }
             };
         }
 

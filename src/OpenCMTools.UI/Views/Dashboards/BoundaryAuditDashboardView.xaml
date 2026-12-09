@@ -48,7 +48,6 @@
 
     <!-- Search Bar -->
     <DockPanel Grid.Row="2" Margin="0,0,0,8">
-      <Button x:Name="ClearFiltersButton" DockPanel.Dock="Right" Content="Clear Filters" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
         <TextBox x:Name="SearchBox" Width="260" Padding="5,3" TextChanged="SearchBox_TextChanged" />
@@ -62,9 +61,9 @@
           <DataGrid.Columns>
             <DataGridTextColumn Header="Boundary Group" Binding="{Binding GroupName}" Width="210" />
             <DataGridTextColumn Header="Health" Binding="{Binding HealthStatus}" Width="145" />
-            <DataGridTextColumn Header="Boundaries" Binding="{Binding MemberCount}" Width="85" />
-            <DataGridTextColumn Header="Site Systems" Binding="{Binding SiteSystemCount}" Width="90" />
-            <DataGridTextColumn Header="Default Site" Binding="{Binding DefaultSiteCode}" Width="90" />
+            <DataGridTextColumn Header="Boundaries" Binding="{Binding MemberCount}" Width="100" />
+            <DataGridTextColumn Header="Site Systems" Binding="{Binding SiteSystemCount}" Width="105" />
+            <DataGridTextColumn Header="Default Site" Binding="{Binding DefaultSiteCode}" Width="100" />
             <DataGridTextColumn Header="Assigned Site Systems (DP / MP / SUP)" Binding="{Binding AssignedSiteSystems}" Width="280" />
             <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" MinWidth="160" />
           </DataGrid.Columns>
@@ -78,7 +77,7 @@
             <DataGridTextColumn Header="Type" Binding="{Binding BoundaryType}" Width="135" />
             <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="180" />
             <DataGridTextColumn Header="Status" Binding="{Binding OverlapStatus}" Width="105" />
-            <DataGridTextColumn Header="Groups" Binding="{Binding GroupCount}" Width="65" />
+            <DataGridTextColumn Header="Groups" Binding="{Binding GroupCount}" Width="85" />
             <DataGridTextColumn Header="Assigned Boundary Group(s)" Binding="{Binding GroupNames}" Width="220" />
             <DataGridTextColumn Header="Overlap / Audit Details" Binding="{Binding OverlapDetails}" Width="*" MinWidth="180" />
           </DataGrid.Columns>
@@ -109,6 +108,7 @@
     <DockPanel Grid.Row="4">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
         <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
         <Button Content="Export Active Tab CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
       </StackPanel>
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />

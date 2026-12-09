@@ -5,10 +5,12 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -20,6 +22,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private readonly string _siteCode;
         private readonly DeploymentSummaryRow _deployment;
         private List<DeploymentAssetDetailRow> _allAssets = new List<DeploymentAssetDetailRow>();
+        private readonly DataGridColumnFilterManager<DeploymentAssetDetailRow> _columnFilterManager;
 
         public DeploymentDetailWindow(
             ISmsProviderClient smsClient,
@@ -39,8 +42,27 @@ namespace OpenCMTools.UI.Views.Dashboards
             HeaderTitleText.Text = string.IsNullOrWhiteSpace(deployment.SoftwareName) ? deployment.DeploymentId : deployment.SoftwareName;
             HeaderSubtitleText.Text = $"Type: {deployment.DeploymentTypeLabel}  |  Collection: {deployment.CollectionName} ({deployment.CollectionId})  |  Deployment ID: {deployment.DeploymentId}";
 
+            _columnFilterManager = new DataGridColumnFilterManager<DeploymentAssetDetailRow>(
+                AssetsGrid,
+                BuildColumnFilterDefinitions(),
+                GetPreColumnFilteredAssets,
+                ApplyFilters,
+                settings.Theme);
+
             Loaded += async (_, __) => await LoadAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<DeploymentAssetDetailRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "DeviceName", HeaderText = "Device Name", TextSelector = r => r.DeviceName },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "StatusCategory", HeaderText = "Status", TextSelector = r => r.StatusCategory },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "ErrorCodeHex", HeaderText = "Error Hex", TextSelector = r => r.ErrorCodeHex },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "ErrorDescription", HeaderText = "Error Description", TextSelector = r => r.ErrorDescription },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "LastStepName", HeaderText = "Last TS Step", TextSelector = r => r.LastStepName },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "LastMessageTime", HeaderText = "Last Message", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LastMessageTime },
+                new ColumnFilterDefinition<DeploymentAssetDetailRow> { ColumnKey = "StatusDescription", HeaderText = "Status Details", TextSelector = r => r.StatusDescription }
+            };
 
         private async Task LoadAsync()
         {
@@ -69,7 +91,15 @@ namespace OpenCMTools.UI.Views.Dashboards
         private void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (IsLoaded) ApplyFilters(); }
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilters();
 
-        private void ApplyFilters()
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            StatusFilterCombo.SelectedIndex = 0;
+            SearchBox.Text = string.Empty;
+            _columnFilterManager.ClearAll();
+            ApplyFilters();
+        }
+
+        private IEnumerable<DeploymentAssetDetailRow> GetPreColumnFilteredAssets()
         {
             IEnumerable<DeploymentAssetDetailRow> q = _allAssets;
             var status = (StatusFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
@@ -89,12 +119,25 @@ namespace OpenCMTools.UI.Views.Dashboards
                     a.StatusDescription.IndexOf(search!, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
-            var list = q.ToList();
+            return q;
+        }
+
+        private void ApplyFilters()
+        {
+            var list = _columnFilterManager.ApplyFilters(GetPreColumnFilteredAssets());
             AssetsGrid.ItemsSource = list;
+
+            var status = (StatusFilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            bool hasFilter = (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "All", StringComparison.OrdinalIgnoreCase)) ||
+                             !string.IsNullOrWhiteSpace(SearchBox.Text) ||
+                             _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
 
             int err = _allAssets.Count(a => a.StatusCategory == "Error");
             int ok = _allAssets.Count(a => a.StatusCategory == "Success");
-            ActionStatusText.Text = $"Showing {list.Count} of {_allAssets.Count} device(s)  |  Success: {ok}  |  Errors: {err}";
+            var colSummary = _columnFilterManager.GetActiveSummary();
+            var colSuffix = string.IsNullOrWhiteSpace(colSummary) ? string.Empty : $"  |  Column Filters: {colSummary}";
+            ActionStatusText.Text = $"Showing {list.Count} of {_allAssets.Count} device(s)  |  Success: {ok}  |  Errors: {err}{colSuffix}";
         }
 
         private void DispatchSelected(string actionKey)

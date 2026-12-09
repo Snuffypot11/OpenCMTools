@@ -6,10 +6,12 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Export;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 using OpenCMTools.Core.Settings;
+using OpenCMTools.UI.Controls;
 using OpenCMTools.UI.Themes;
 
 namespace OpenCMTools.UI.Views.Dashboards
@@ -25,6 +27,9 @@ namespace OpenCMTools.UI.Views.Dashboards
         private SiteHealthSnapshot _snapshot = new SiteHealthSnapshot();
         private string? _componentStatusFilter;
         private string? _diskHealthFilter;
+        private readonly DataGridColumnFilterManager<SiteComponentStatusRow> _componentsFilterManager;
+        private readonly DataGridColumnFilterManager<SiteSystemHealthRow> _siteSystemsFilterManager;
+        private readonly DataGridColumnFilterManager<SupSyncStatusRow> _supSyncFilterManager;
 
         public SiteHealthDashboardView(
             ISmsProviderClient smsClient,
@@ -43,8 +48,140 @@ namespace OpenCMTools.UI.Views.Dashboards
             ErrorDrawer.Errors = _errors;
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
+            _componentsFilterManager = new DataGridColumnFilterManager<SiteComponentStatusRow>(
+                ComponentsGrid,
+                BuildComponentFilterDefinitions(),
+                GetPreColumnFilteredComponents,
+                ApplyFilters,
+                _settings.Theme);
+
+            _siteSystemsFilterManager = new DataGridColumnFilterManager<SiteSystemHealthRow>(
+                SiteSystemsGrid,
+                BuildSiteSystemFilterDefinitions(),
+                GetPreColumnFilteredSiteSystems,
+                ApplyFilters,
+                _settings.Theme);
+
+            _supSyncFilterManager = new DataGridColumnFilterManager<SupSyncStatusRow>(
+                SupSyncGrid,
+                BuildSupSyncFilterDefinitions(),
+                GetPreColumnFilteredSupSyncs,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<SiteComponentStatusRow>> BuildComponentFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "SiteCode", HeaderText = "Site", TextSelector = c => c.SiteCode },
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "MachineName", HeaderText = "Server", TextSelector = c => c.MachineName },
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "ComponentName", HeaderText = "Component", TextSelector = c => c.ComponentName },
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "Status", HeaderText = "Status", TextSelector = c => c.Status },
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "State", HeaderText = "State", TextSelector = c => c.State },
+                new ColumnFilterDefinition<SiteComponentStatusRow> { ColumnKey = "AvailabilityState", HeaderText = "Availability", TextSelector = c => c.AvailabilityState },
+                new ColumnFilterDefinition<SiteComponentStatusRow>
+                {
+                    ColumnKey = "Errors",
+                    HeaderText = "Errors",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = c => c.Errors.ToString(),
+                    NumericSelector = c => c.Errors
+                },
+                new ColumnFilterDefinition<SiteComponentStatusRow>
+                {
+                    ColumnKey = "Warnings",
+                    HeaderText = "Warnings",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = c => c.Warnings.ToString(),
+                    NumericSelector = c => c.Warnings
+                },
+                new ColumnFilterDefinition<SiteComponentStatusRow>
+                {
+                    ColumnKey = "Infos",
+                    HeaderText = "Infos",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    TextSelector = c => c.Infos.ToString(),
+                    NumericSelector = c => c.Infos
+                }
+            };
+
+        private static IReadOnlyList<ColumnFilterDefinition<SiteSystemHealthRow>> BuildSiteSystemFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "SiteCode", HeaderText = "Site", TextSelector = s => s.SiteCode },
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "SiteSystem", HeaderText = "Site System", TextSelector = s => s.SiteSystem },
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "Role", HeaderText = "Role", TextSelector = s => s.Role },
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "StorageObject", HeaderText = "Storage Object", TextSelector = s => s.StorageObject },
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "Status", HeaderText = "Status", TextSelector = s => s.Status },
+                new ColumnFilterDefinition<SiteSystemHealthRow> { ColumnKey = "DiskHealth", HeaderText = "Disk Health", TextSelector = s => s.DiskHealth },
+                new ColumnFilterDefinition<SiteSystemHealthRow>
+                {
+                    ColumnKey = "PercentFree",
+                    HeaderText = "% Free",
+                    Kind = ColumnFilterKind.NumericRange,
+                    AllowTextFilterOnNumeric = true,
+                    TextFilterLabel = "Contains text (e.g. Auto-Grow, N/A)",
+                    HardMin = 0,
+                    HardMax = 100,
+                    UnitSuffix = "%",
+                    TextSelector = s => s.PercentFreeDisplay,
+                    NumericSelector = s => s.PercentFree >= 0
+                        ? (double?)s.PercentFree
+                        : (s.PercentFree == -2 && s.TotalSpaceGb > 0
+                            ? (double?)Math.Round((s.FreeSpaceGb * 100.0) / s.TotalSpaceGb, 1)
+                            : null),
+                    RangePresets = ColumnFilterPresets.FreePercent()
+                },
+                new ColumnFilterDefinition<SiteSystemHealthRow>
+                {
+                    ColumnKey = "FreeSpaceGb",
+                    HeaderText = "Free (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = s => s.FreeSpaceGb.ToString("0.0"),
+                    NumericSelector = s => s.TotalSpaceGb > 0 || s.FreeSpaceGb > 0 ? (double?)s.FreeSpaceGb : null,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 20 GB", Min = 0, Max = 20, MaxExclusive = true },
+                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100, MaxExclusive = true },
+                        new NumericRangePreset { Label = ">= 100 GB", Min = 100, Max = null }
+                    }
+                },
+                new ColumnFilterDefinition<SiteSystemHealthRow>
+                {
+                    ColumnKey = "TotalSpaceGb",
+                    HeaderText = "Total (GB)",
+                    Kind = ColumnFilterKind.NumericRange,
+                    HardMin = 0,
+                    UnitSuffix = " GB",
+                    TextSelector = s => s.TotalSpaceGb.ToString("0.0"),
+                    NumericSelector = s => s.TotalSpaceGb > 0 ? (double?)s.TotalSpaceGb : null,
+                    RangePresets = new List<NumericRangePreset>
+                    {
+                        new NumericRangePreset { Label = "< 100 GB", Min = 0, Max = 100, MaxExclusive = true },
+                        new NumericRangePreset { Label = "100-500 GB", Min = 100, Max = 500 },
+                        new NumericRangePreset { Label = ">= 500 GB", Min = 500, Max = null }
+                    }
+                }
+            };
+
+        private static IReadOnlyList<ColumnFilterDefinition<SupSyncStatusRow>> BuildSupSyncFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SiteCode", HeaderText = "Site", TextSelector = s => s.SiteCode },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SyncServer", HeaderText = "WSUS / SUP Server", TextSelector = s => s.SyncServer },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "SyncState", HeaderText = "Last Sync State", TextSelector = s => s.SyncState },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSyncTime", HeaderText = "Last Sync Time", Kind = ColumnFilterKind.DateRange, DateSelector = s => s.LastSyncTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSuccessfulSyncTime", HeaderText = "Last Successful Sync", Kind = ColumnFilterKind.DateRange, DateSelector = s => s.LastSuccessfulSyncTime, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "LastSyncErrorCode", HeaderText = "Error Code", TextSelector = s => s.LastSyncErrorCode.ToString() },
+                new ColumnFilterDefinition<SupSyncStatusRow> { ColumnKey = "StatusSummary", HeaderText = "Summary", TextSelector = s => s.StatusSummary }
+            };
 
         private async Task LoadAsync()
         {
@@ -61,14 +198,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             try
             {
                 _snapshot = await _smsClient.GetSiteHealthSnapshotAsync(_smsServer, _siteCode);
-                ComponentChart.SelectedSliceKey = _componentStatusFilter;
-                DiskChart.SelectedSliceKey = _diskHealthFilter;
-                ComponentChart.Slices = _snapshot.ComponentStatusSlices;
-                DiskChart.Slices = _snapshot.DiskHealthSlices;
-
-                ComponentsTab.Header = $"Site Components ({_snapshot.Components.Count})";
-                SiteSystemsTab.Header = $"Site System Storage ({_snapshot.SiteSystems.Count})";
-                SupSyncTab.Header = $"WSUS / SUP Sync ({_snapshot.SupSyncStatuses.Count})";
 
                 foreach (var err in _snapshot.Errors) _errors.Add(err);
                 ApplyFilters();
@@ -111,46 +240,109 @@ namespace OpenCMTools.UI.Views.Dashboards
             ComponentChart.SelectedSliceKey = null;
             DiskChart.SelectedSliceKey = null;
             SearchBox.Text = string.Empty;
+            _componentsFilterManager.ClearAll();
+            _siteSystemsFilterManager.ClearAll();
+            _supSyncFilterManager.ClearAll();
             ApplyFilters();
+        }
+
+        private IEnumerable<SiteComponentStatusRow> ApplyComponentSearchFilter(IEnumerable<SiteComponentStatusRow> comps)
+        {
+            var q = SearchBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(q)) return comps;
+            return comps.Where(c =>
+                c.ComponentName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.MachineName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.Status.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private IEnumerable<SiteComponentStatusRow> GetPreColumnFilteredComponents()
+        {
+            var comps = ApplyComponentSearchFilter(_snapshot.Components);
+            if (!string.IsNullOrWhiteSpace(_componentStatusFilter))
+                comps = comps.Where(c => string.Equals(c.Status, _componentStatusFilter, StringComparison.OrdinalIgnoreCase));
+            return comps;
+        }
+
+        private IEnumerable<SiteSystemHealthRow> ApplySiteSystemSearchFilter(IEnumerable<SiteSystemHealthRow> sys)
+        {
+            var q = SearchBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(q)) return sys;
+            return sys.Where(s =>
+                s.SiteSystem.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                s.Role.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                s.StorageObject.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private IEnumerable<SiteSystemHealthRow> GetPreColumnFilteredSiteSystems()
+        {
+            var sys = ApplySiteSystemSearchFilter(_snapshot.SiteSystems);
+            if (!string.IsNullOrWhiteSpace(_diskHealthFilter))
+                sys = sys.Where(s => string.Equals(s.DiskHealth, _diskHealthFilter, StringComparison.OrdinalIgnoreCase));
+            return sys;
+        }
+
+        private IEnumerable<SupSyncStatusRow> GetPreColumnFilteredSupSyncs()
+        {
+            var q = SearchBox.Text?.Trim();
+            var sup = _snapshot.SupSyncStatuses.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(q))
+                sup = sup.Where(s =>
+                    s.SyncServer.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    s.SyncState.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
+            return sup;
         }
 
         private void ApplyFilters()
         {
             var q = SearchBox.Text?.Trim();
 
-            var comps = _snapshot.Components.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(_componentStatusFilter))
-                comps = comps.Where(c => string.Equals(c.Status, _componentStatusFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(q))
-                comps = comps.Where(c =>
-                    c.ComponentName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    c.MachineName.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    c.Status.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
-            ComponentsGrid.ItemsSource = comps.ToList();
+            var compsSearchAndCol = _componentsFilterManager.ApplyFilters(ApplyComponentSearchFilter(_snapshot.Components));
+            ComponentChart.SelectedSliceKey = _componentStatusFilter;
+            ComponentChart.Slices = SiteHealthAnalyzer.BuildComponentStatusSlices(compsSearchAndCol);
+            var compsList = string.IsNullOrWhiteSpace(_componentStatusFilter)
+                ? compsSearchAndCol
+                : compsSearchAndCol.Where(c => string.Equals(c.Status, _componentStatusFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+            ComponentsGrid.ItemsSource = compsList;
 
-            var sys = _snapshot.SiteSystems.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(_diskHealthFilter))
-                sys = sys.Where(s => string.Equals(s.DiskHealth, _diskHealthFilter, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(q))
-                sys = sys.Where(s =>
-                    s.SiteSystem.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    s.Role.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    s.StorageObject.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
-            SiteSystemsGrid.ItemsSource = sys.ToList();
+            var sysSearchAndCol = _siteSystemsFilterManager.ApplyFilters(ApplySiteSystemSearchFilter(_snapshot.SiteSystems));
+            DiskChart.SelectedSliceKey = _diskHealthFilter;
+            DiskChart.Slices = SiteHealthAnalyzer.BuildDiskHealthSlices(sysSearchAndCol);
+            var sysList = string.IsNullOrWhiteSpace(_diskHealthFilter)
+                ? sysSearchAndCol
+                : sysSearchAndCol.Where(s => string.Equals(s.DiskHealth, _diskHealthFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+            SiteSystemsGrid.ItemsSource = sysList;
 
-            var sup = _snapshot.SupSyncStatuses.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(q))
-                sup = sup.Where(s =>
-                    s.SyncServer.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    s.SyncState.IndexOf(q!, StringComparison.OrdinalIgnoreCase) >= 0);
-            SupSyncGrid.ItemsSource = sup.ToList();
+            var supList = _supSyncFilterManager.ApplyFilters(GetPreColumnFilteredSupSyncs());
+            SupSyncGrid.ItemsSource = supList;
 
-            bool hasFilter = !string.IsNullOrWhiteSpace(_componentStatusFilter) || !string.IsNullOrWhiteSpace(_diskHealthFilter) || !string.IsNullOrWhiteSpace(q);
+            ComponentsTab.Header = compsList.Count == _snapshot.Components.Count
+                ? $"Site Components ({_snapshot.Components.Count})"
+                : $"Site Components ({compsList.Count}/{_snapshot.Components.Count})";
+            SiteSystemsTab.Header = sysList.Count == _snapshot.SiteSystems.Count
+                ? $"Site System Storage ({_snapshot.SiteSystems.Count})"
+                : $"Site System Storage ({sysList.Count}/{_snapshot.SiteSystems.Count})";
+            SupSyncTab.Header = supList.Count == _snapshot.SupSyncStatuses.Count
+                ? $"WSUS / SUP Sync ({_snapshot.SupSyncStatuses.Count})"
+                : $"WSUS / SUP Sync ({supList.Count}/{_snapshot.SupSyncStatuses.Count})";
+
+            bool hasColFilter = _componentsFilterManager.HasActiveFilters || _siteSystemsFilterManager.HasActiveFilters || _supSyncFilterManager.HasActiveFilters;
+            bool hasFilter = !string.IsNullOrWhiteSpace(_componentStatusFilter) || !string.IsNullOrWhiteSpace(_diskHealthFilter) || !string.IsNullOrWhiteSpace(q) || hasColFilter;
             ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
 
             int crit = _snapshot.Components.Count(c => c.Status == "Critical");
             int warn = _snapshot.Components.Count(c => c.Status == "Warning");
-            FilterStatusText.Text = $"Components: {_snapshot.Components.Count} (Critical: {crit}, Warning: {warn})  |  Storage Objects: {_snapshot.SiteSystems.Count}";
+            var baseStatus = $"Components: {compsList.Count}/{_snapshot.Components.Count} (Critical: {crit}, Warning: {warn})  |  Storage Objects: {sysList.Count}/{_snapshot.SiteSystems.Count}";
+            var colSummaries = new[]
+            {
+                _componentsFilterManager.GetActiveSummary(),
+                _siteSystemsFilterManager.GetActiveSummary(),
+                _supSyncFilterManager.GetActiveSummary()
+            }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+
+            FilterStatusText.Text = colSummaries.Count > 0
+                ? $"{baseStatus}  |  Column Filters: {string.Join(" ; ", colSummaries)}"
+                : baseStatus;
         }
 
         private void PopOut_Click(object sender, RoutedEventArgs e)

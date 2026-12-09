@@ -28,6 +28,7 @@ namespace OpenCMTools.UI.Views.Dashboards
         private List<LapsDashboardRow> _allRows = new List<LapsDashboardRow>();
         private string? _passwordFilter;
         private string? _clientStateFilter;
+        private readonly DataGridColumnFilterManager<LapsDashboardRow> _columnFilterManager;
 
         public LapsDashboardView(
             IActiveDirectoryClient adClient,
@@ -49,8 +50,28 @@ namespace OpenCMTools.UI.Views.Dashboards
             if (isPoppedOut) PopOutButton.Visibility = Visibility.Collapsed;
 
             OuDropdown.PlaceholderText = "Select Organizational Unit(s) (blank = entire domain)";
+            _columnFilterManager = new DataGridColumnFilterManager<LapsDashboardRow>(
+                ResultsGrid,
+                BuildColumnFilterDefinitions(),
+                GetChartFilteredRows,
+                ApplyFilters,
+                _settings.Theme);
+
             Loaded += async (_, __) => await LoadOusAsync();
         }
+
+        private static IReadOnlyList<ColumnFilterDefinition<LapsDashboardRow>> BuildColumnFilterDefinitions() =>
+            new[]
+            {
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Name", HeaderText = "Name", TextSelector = r => r.Name },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "DistinguishedName", HeaderText = "Distinguished Name", TextSelector = r => r.DistinguishedName },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "PasswordLastSet", HeaderText = "Password Last Set", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.PasswordLastSet, DatePresets = ColumnFilterPresets.OlderThanAgeDays() },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Os", HeaderText = "OS", TextSelector = r => r.Os },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "OsVersion", HeaderText = "OS Version", TextSelector = r => r.OsVersion },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "LapsPasswordExpiration", HeaderText = "LAPS Password Expiration", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.LapsPasswordExpiration, DatePresets = ColumnFilterPresets.LapsExpiration() },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "ClientInstallStateLabel", HeaderText = "Laps Client Install State", TextSelector = r => r.ClientInstallStateLabel },
+                new ColumnFilterDefinition<LapsDashboardRow> { ColumnKey = "Created", HeaderText = "Created", Kind = ColumnFilterKind.DateRange, DateSelector = r => r.Created }
+            };
 
         private async Task LoadOusAsync()
         {
@@ -70,6 +91,11 @@ namespace OpenCMTools.UI.Views.Dashboards
             ScanButton.IsEnabled = false;
             FilterStatusText.Text = "Scanning LAPS compliance...";
             _errors.Clear();
+            _passwordFilter = null;
+            _clientStateFilter = null;
+            PasswordChart.SelectedSliceKey = null;
+            ClientStateChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
 
             try
             {
@@ -89,12 +115,6 @@ namespace OpenCMTools.UI.Views.Dashboards
 
                 var result = LapsComplianceAnalyzer.Analyze(adComputers, cmDevices, _errors);
                 _allRows = result.Rows;
-                _passwordFilter = null;
-                _clientStateFilter = null;
-                PasswordChart.SelectedSliceKey = null;
-                ClientStateChart.SelectedSliceKey = null;
-                PasswordChart.Slices = result.PasswordInAdSlices;
-                ClientStateChart.Slices = result.ClientInstallStateSlices;
                 ApplyFilters();
             }
             catch (Exception ex)
@@ -119,20 +139,58 @@ namespace OpenCMTools.UI.Views.Dashboards
             ApplyFilters();
         }
 
+        private void ClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _passwordFilter = null;
+            _clientStateFilter = null;
+            PasswordChart.SelectedSliceKey = null;
+            ClientStateChart.SelectedSliceKey = null;
+            _columnFilterManager.ClearAll();
+            ApplyFilters();
+        }
+
+        private IEnumerable<LapsDashboardRow> FilterByPassword(IEnumerable<LapsDashboardRow> rows)
+        {
+            if (_passwordFilter == "WithPassword") return rows.Where(r => r.HasLapsPassword);
+            if (_passwordFilter == "WithoutPassword") return rows.Where(r => !r.HasLapsPassword);
+            return rows;
+        }
+
+        private IEnumerable<LapsDashboardRow> FilterByClientState(IEnumerable<LapsDashboardRow> rows) =>
+            string.IsNullOrEmpty(_clientStateFilter)
+                ? rows
+                : rows.Where(r => string.Equals(r.ClientInstallState.ToString(), _clientStateFilter, StringComparison.OrdinalIgnoreCase));
+
+        private IEnumerable<LapsDashboardRow> GetChartFilteredRows() =>
+            FilterByClientState(FilterByPassword(_allRows));
+
         private void ApplyFilters()
         {
-            IEnumerable<LapsDashboardRow> query = _allRows;
-            if (_passwordFilter == "WithPassword") query = query.Where(r => r.HasLapsPassword);
-            else if (_passwordFilter == "WithoutPassword") query = query.Where(r => !r.HasLapsPassword);
+            var colFiltered = _columnFilterManager.ApplyFilters(_allRows);
+            PasswordChart.SelectedSliceKey = _passwordFilter;
+            PasswordChart.Slices = LapsComplianceAnalyzer.BuildPasswordSlices(FilterByClientState(colFiltered));
+            ClientStateChart.SelectedSliceKey = _clientStateFilter;
+            ClientStateChart.Slices = LapsComplianceAnalyzer.BuildClientInstallStateSlices(FilterByPassword(colFiltered));
 
-            if (!string.IsNullOrEmpty(_clientStateFilter))
-            {
-                query = query.Where(r => string.Equals(r.ClientInstallState.ToString(), _clientStateFilter, StringComparison.OrdinalIgnoreCase));
-            }
-
-            var list = query.ToList();
+            var list = FilterByClientState(FilterByPassword(colFiltered)).ToList();
             ResultsGrid.ItemsSource = list;
-            FilterStatusText.Text = $"Showing {list.Count} of {_allRows.Count} computer(s)";
+
+            bool hasFilter = !string.IsNullOrEmpty(_passwordFilter) || !string.IsNullOrEmpty(_clientStateFilter) || _columnFilterManager.HasActiveFilters;
+            ClearFiltersButton.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!hasFilter)
+            {
+                FilterStatusText.Text = $"Showing all {list.Count} computer(s)";
+            }
+            else
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(_passwordFilter)) parts.Add(_passwordFilter!);
+                if (!string.IsNullOrEmpty(_clientStateFilter)) parts.Add(_clientStateFilter!);
+                var colSummary = _columnFilterManager.GetActiveSummary();
+                if (!string.IsNullOrWhiteSpace(colSummary)) parts.Add(colSummary);
+                FilterStatusText.Text = $"Filtered ({string.Join(" AND ", parts)}): {list.Count} of {_allRows.Count} computer(s)";
+            }
         }
 
         private void ViewLapsPassword_Click(object sender, RoutedEventArgs e)

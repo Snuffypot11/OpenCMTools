@@ -44,7 +44,6 @@
         <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
         <TextBox x:Name="SearchBox" Width="150" Padding="5,3" Margin="0,0,10,0" TextChanged="SearchBox_TextChanged" />
         <Button x:Name="ScanButton" Content="Scan" Width="85" Style="{DynamicResource PrimaryButton}" Click="Scan_Click" />
-        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="8,0,0,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
       </StackPanel>
     </Grid>
 
@@ -82,7 +81,7 @@
         <DataGridTextColumn Header="Collection" Binding="{Binding CollectionName}" Width="155" />
         <DataGridTextColumn Header="Compliance State" Binding="{Binding ComplianceState}" Width="120" />
         <DataGridTextColumn Header="Non-Compliant Rule / CI" Binding="{Binding NonCompliantRules}" Width="200" />
-        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="90" />
+        <DataGridTextColumn Header="Error Hex" Binding="{Binding ErrorCodeHex}" Width="100" />
         <DataGridTextColumn Header="Error Description" Binding="{Binding ErrorDescription}" Width="200" />
         <DataGridTextColumn Header="Last Evaluated" Binding="{Binding LastComplianceTime, StringFormat=yyyy-MM-dd HH:mm}" Width="130" />
       </DataGrid.Columns>
@@ -91,6 +90,7 @@
     <DockPanel Grid.Row="4">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
         <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
         <Button Content="Export to CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
       </StackPanel>
       <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
