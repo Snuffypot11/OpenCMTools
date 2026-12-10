@@ -78,6 +78,7 @@ namespace OpenCMTools.Core.Models
         public const string DashboardBoundaryAudit = "Dashboard.BoundaryAudit";
         public const string DashboardSiteHealth = "Dashboard.SiteHealth";
         public const string DashboardOffice365Apps = "Dashboard.Office365Apps";
+        public const string DashboardDefender = "Dashboard.Defender";
 
         private static readonly Dictionary<string, string> DisplayNameToKey = BuildDisplayNameMap();
 

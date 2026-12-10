@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="OpenCMTools — Open Source Endpoint &amp; Console Tools for MECM"
            Manufacturer="OpenCMTools Contributors"
-           Version="0.3.4.0"
+           Version="0.3.5.0"
            UpgradeCode="9f41d2e8-5c3a-4b11-9a10-7e4b6c112201"
            Scope="perMachine">
 

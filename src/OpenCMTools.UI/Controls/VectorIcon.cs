@@ -89,6 +89,9 @@ namespace OpenCMTools.UI.Controls
             ["DashOffice365"] = new IconSpec(RedLight, RedDark,
                 "M 5,5.5 L 14,3 L 19.5,5 V 19 L 14,21 L 5,18.5 L 14,16.5 V 7.5 L 9,9 V 15.5 L 5,17 Z",
                 "M 5,5.5 L 14,3 L 19.5,5 V 19 L 14,21 L 5,18.5 L 14,16.5 V 7.5 L 9,9 V 15.5 L 5,17 Z"),
+            ["DashDefender"] = new IconSpec(BlueLight, BlueDark,
+                "M 12,2.8 L 4.8,5.8 V 11.4 C 4.8,16.2 7.9,20.1 12,21.2 C 16.1,20.1 19.2,16.2 19.2,11.4 V 5.8 Z",
+                "M 12,2.8 L 4.8,5.8 V 11.4 C 4.8,16.2 7.9,20.1 12,21.2 C 16.1,20.1 19.2,16.2 19.2,11.4 V 5.8 Z M 7.2,12.2 H 9.5 L 11,8.8 L 13,15.2 L 14.5,12.2 H 16.8"),
 
             // Core Tools & Nav Icons
             ["ToolSystemInfo"] = new IconSpec(BlueLight, BlueDark,
@@ -180,6 +183,9 @@ namespace OpenCMTools.UI.Controls
             ["SecExclusions"] = new IconSpec(AmberLight, AmberDark,
                 "M 4,4 H 14 V 14 H 4 Z",
                 "M 4,4 H 14 V 14 H 4 Z M 14,10 H 20 V 20 H 10 V 14 M 15,15 L 18,18"),
+            ["SecThreatDetections"] = new IconSpec(RedLight, RedDark,
+                "M 12,3 L 5,6 V 11.5 C 5,16.1 8,19.9 12,21 C 16,19.9 19,16.1 19,11.5 V 6 Z",
+                "M 12,3 L 5,6 V 11.5 C 5,16.1 8,19.9 12,21 C 16,19.9 19,16.1 19,11.5 V 6 Z M 12,8.5 V 13 M 12,16 V 16.3"),
             ["SecVbs"] = new IconSpec(PurpleLight, PurpleDark,
                 "M 6,6 H 18 V 18 H 6 Z",
                 "M 6,6 H 18 V 18 H 6 Z M 9.5,9.5 H 14.5 V 14.5 H 9.5 Z M 12,3 V 6 M 12,18 V 21 M 3,12 H 6 M 18,12 H 21"),

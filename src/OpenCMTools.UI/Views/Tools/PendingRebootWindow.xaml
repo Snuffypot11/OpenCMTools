@@ -67,7 +67,7 @@
         <DataGridTextColumn Header="Win Update" Binding="{Binding WuLabel}" Width="80" />
         <DataGridTextColumn Header="File Rename" Binding="{Binding FileRenameLabel}" Width="88" />
         <DataGridTextColumn Header="Rename" Binding="{Binding RenameLabel}" Width="65" />
-        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeDisplay}" Width="75" />
+        <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeDisplay}" SortMemberPath="UptimeHours" Width="75" />
         <DataGridTextColumn Header="Next Maintenance Window" Binding="{Binding NextMaintenanceWindow}" Width="*" MinWidth="210" />
         <DataGridTextColumn Header="MWs" Binding="{Binding MaintenanceWindowCount}" Width="48" />
       </DataGrid.Columns>

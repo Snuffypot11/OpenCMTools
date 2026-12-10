@@ -39,6 +39,7 @@ namespace OpenCMTools.UI.Views.Tools
         private List<FirmwareSecurityInfo> _firmwareItems = new List<FirmwareSecurityInfo>();
         private List<VbsStatusInfo> _vbsItems = new List<VbsStatusInfo>();
         private List<DefenderStatusInfo> _defenderItems = new List<DefenderStatusInfo>();
+        private List<DefenderThreatDetectionInfo> _threatDetections = new List<DefenderThreatDetectionInfo>();
         private List<DefenderExclusionInfo> _exclusionItems = new List<DefenderExclusionInfo>();
         private List<FirewallProfileInfo> _firewallProfiles = new List<FirewallProfileInfo>();
         private List<FirewallRuleInfo> _firewallRules = new List<FirewallRuleInfo>();
@@ -51,7 +52,8 @@ namespace OpenCMTools.UI.Views.Tools
             ISmsProviderClient smsClient,
             string smsServer,
             string siteCode,
-            OpenCMToolsSettings settings)
+            OpenCMToolsSettings settings,
+            string? initialTab = null)
         {
             _devices = devices ?? Array.Empty<TargetDevice>();
             _deviceMap = new Dictionary<string, TargetDevice>(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +87,17 @@ namespace OpenCMTools.UI.Views.Tools
             var filterOptions = DeviceFilterOption.BuildOptions(_devices);
             DeviceFilterCombo.ItemsSource = filterOptions;
             if (filterOptions.Count > 0) DeviceFilterCombo.SelectedIndex = 0;
+
+            if (!string.IsNullOrWhiteSpace(initialTab))
+            {
+                var targetItem = NavList.Items.OfType<ListBoxItem>()
+                    .FirstOrDefault(li => li.Tag is string tag && string.Equals(tag, initialTab!.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (targetItem != null)
+                {
+                    NavList.SelectedItem = targetItem;
+                    _activeTab = targetItem.Tag.ToString()!;
+                }
+            }
 
             UpdateSectionChrome();
             Loaded += async (_, __) => await LoadActiveTabAsync(forceRefresh: true);
@@ -120,7 +133,7 @@ namespace OpenCMTools.UI.Views.Tools
             var isBl = _activeTab == "BitLocker";
             var isTpm = _activeTab == "TPM";
             var isFw = _activeTab == "Firmware";
-            var isDef = _activeTab == "Defender";
+            var isDef = _activeTab == "Defender" || _activeTab == "ThreatDetections";
             var isRules = _activeTab == "FirewallRules";
 
             SuspendBitLockerButton.Visibility = isBl ? Visibility.Visible : Visibility.Collapsed;
@@ -236,6 +249,28 @@ namespace OpenCMTools.UI.Views.Tools
                         showChildExtra: true,
                         showChildTimestamp: false,
                         showChildError: false);
+                    break;
+
+                case "ThreatDetections":
+                    GroupedGrid.ConfigureColumns(
+                        nameHeader: "Threat Name",
+                        secondaryHeader: "Severity",
+                        versionHeader: "Category",
+                        extraHeader: "Action",
+                        statusHeader: "Status",
+                        childStatusHeader: "Status",
+                        childSecondaryHeader: "Affected Resource(s)",
+                        childExtraHeader: "Process / User / Source",
+                        childTimestampHeader: "Detected",
+                        childErrorHeader: "Error / Pending",
+                        showSecondary: true,
+                        showVersion: true,
+                        showExtra: true,
+                        showStatus: true,
+                        showChildSecondary: true,
+                        showChildExtra: true,
+                        showChildTimestamp: true,
+                        showChildError: true);
                     break;
 
                 case "DefenderExclusions":
@@ -373,6 +408,9 @@ namespace OpenCMTools.UI.Views.Tools
                     case "Defender":
                         _defenderItems = await QueryAllAsync<DefenderStatusInfo>(async d => new[] { await _securityService.GetDefenderStatusAsync(d) });
                         break;
+                    case "ThreatDetections":
+                        _threatDetections = await QueryAllAsync<DefenderThreatDetectionInfo>(async d => await _securityService.GetDefenderThreatDetectionsAsync(d));
+                        break;
                     case "DefenderExclusions":
                         _exclusionItems = await QueryAllAsync<DefenderExclusionInfo>(async d => await _securityService.GetDefenderExclusionsAsync(d));
                         break;
@@ -450,6 +488,13 @@ namespace OpenCMTools.UI.Views.Tools
                     var rows = _defenderItems.Where(x => MatchesDevice(x.DeviceName) && MatchesText(x.DeviceName, x.SignatureVersion, x.ClientVersion, x.EngineVersion)).ToList();
                     rawCount = rows.Count;
                     groups = ExpandableItemGroup.FromGroupedData(MultiDeviceGrouper.GroupDefenderStatuses(rows));
+                    break;
+                }
+                case "ThreatDetections":
+                {
+                    var rows = _threatDetections.Where(x => MatchesDevice(x.DeviceName) && MatchesText(x.DeviceName, x.ThreatName, x.Severity, x.Category, x.Status, x.CleaningAction, x.DetectionSource, x.ProcessName, x.DomainUser, x.Resources, x.ErrorCodeHex)).ToList();
+                    rawCount = rows.Count;
+                    groups = ExpandableItemGroup.FromGroupedData(MultiDeviceGrouper.GroupDefenderThreatDetections(rows));
                     break;
                 }
                 case "DefenderExclusions":
@@ -567,6 +612,23 @@ namespace OpenCMTools.UI.Views.Tools
 
         private async Task RunDefenderActionAsync(string label, Func<TargetDevice, Task<ActionExecutionResult>> operation)
         {
+            if (string.Equals(_activeTab, "ThreatDetections", StringComparison.OrdinalIgnoreCase))
+            {
+                var threatTargets = GroupedGrid.GetCheckedOrSelectedPayloads<DefenderThreatDetectionInfo>()
+                    .GroupBy(t => t.DeviceName, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First())
+                    .ToList();
+                if (threatTargets.Count == 0)
+                {
+                    MessageBox.Show(this, "Check one or more threat detection rows first.", "OpenCMTools", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                await ExecuteBulkAsync(label, threatTargets, (dev, _) => operation(dev));
+                await LoadActiveTabAsync(forceRefresh: true);
+                return;
+            }
+
             var targets = GroupedGrid.GetCheckedOrSelectedPayloads<DefenderStatusInfo>();
             if (targets.Count == 0)
             {
@@ -741,6 +803,32 @@ namespace OpenCMTools.UI.Views.Tools
                         new CsvColumn<DefenderStatusInfo>("Last Signature Update", x => x.LastSignatureUpdate),
                         new CsvColumn<DefenderStatusInfo>("Last Full Scan", x => x.LastFullScan),
                         new CsvColumn<DefenderStatusInfo>("Last Quick Scan", x => x.LastQuickScan)
+                    });
+                    break;
+                case "ThreatDetections":
+                    CsvExporter.WriteToFile(dlg.FileName, _threatDetections, new[]
+                    {
+                        new CsvColumn<DefenderThreatDetectionInfo>("Device", x => x.DeviceName),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Threat Name", x => x.ThreatName),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Threat ID", x => x.ThreatId),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Detection ID", x => x.DetectionId),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Severity", x => x.Severity),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Category", x => x.Category),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Active", x => x.IsActive),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Executed", x => x.DidThreatExecute),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Status", x => x.Status),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Cleaning Action", x => x.CleaningAction),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Action Success", x => x.ActionSuccess),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Detection Source", x => x.DetectionSource),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Process Name", x => x.ProcessName),
+                        new CsvColumn<DefenderThreatDetectionInfo>("User", x => x.DomainUser),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Affected Resource(s)", x => x.Resources),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Detected", x => x.InitialDetectionTime),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Remediated", x => x.RemediationTime),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Last Status Change", x => x.LastStatusChangeTime),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Pending Actions", x => x.PendingActions),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Error Code", x => x.ErrorCodeHex),
+                        new CsvColumn<DefenderThreatDetectionInfo>("Product Version", x => x.ProductVersion)
                     });
                     break;
                 case "DefenderExclusions":

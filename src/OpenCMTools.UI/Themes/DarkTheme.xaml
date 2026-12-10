@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:OpenCMTools.UI.Controls">
   <SolidColorBrush x:Key="AppBackgroundBrush" Color="#1E1E1E" />
   <SolidColorBrush x:Key="SurfaceBrush" Color="#252526" />
   <SolidColorBrush x:Key="InputBackgroundBrush" Color="#2D2D30" />
@@ -174,6 +175,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushSubtle}" />
     <Setter Property="BorderThickness" Value="0,0,1,1" />
+    <Setter Property="controls:DataGridHeaderSortHelper.EnableHeaderContextMenu" Value="True" />
   </Style>
 
   <Style TargetType="DataGridRow">

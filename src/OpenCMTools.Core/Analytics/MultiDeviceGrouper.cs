@@ -665,6 +665,67 @@ namespace OpenCMTools.Core.Analytics
             return result.OrderByDescending(g => g.DeviceCount).ToList();
         }
 
+        public static List<GroupedItemData<DefenderThreatDetectionInfo>> GroupDefenderThreatDetections(IEnumerable<DefenderThreatDetectionInfo> items)
+        {
+            if (items == null) return new List<GroupedItemData<DefenderThreatDetectionInfo>>();
+            var result = new List<GroupedItemData<DefenderThreatDetectionInfo>>();
+
+            foreach (var grp in items.Where(i => i != null)
+                .GroupBy(i => $"{(i.ThreatName ?? string.Empty).Trim()}|{(i.Severity ?? string.Empty).Trim()}|{(i.Category ?? string.Empty).Trim()}", StringComparer.OrdinalIgnoreCase))
+            {
+                var first = grp.First();
+                var children = grp
+                    .OrderByDescending(i => i.InitialDetectionTime ?? DateTime.MinValue)
+                    .ThenBy(i => i.DeviceName, StringComparer.OrdinalIgnoreCase)
+                    .Select(i =>
+                    {
+                        var detailParts = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(i.ProcessName)) detailParts.Add(i.ProcessName);
+                        if (!string.IsNullOrWhiteSpace(i.DomainUser)) detailParts.Add(i.DomainUser);
+                        if (!string.IsNullOrWhiteSpace(i.DetectionSource) && !string.Equals(i.DetectionSource, "Unknown", StringComparison.OrdinalIgnoreCase))
+                            detailParts.Add(i.DetectionSource);
+
+                        var errParts = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(i.ErrorCodeHex)) errParts.Add(i.ErrorCodeHex);
+                        if (!string.IsNullOrWhiteSpace(i.PendingActions) && !string.Equals(i.PendingActions, "None", StringComparison.OrdinalIgnoreCase))
+                            errParts.Add($"Pending: {i.PendingActions}");
+
+                        return new GroupedChildData<DefenderThreatDetectionInfo>
+                        {
+                            DeviceName = i.DeviceName,
+                            Status = i.IsActive ? $"{i.Status} (Active)" : i.Status,
+                            SecondaryDetail = i.Resources,
+                            ExtraDetail = detailParts.Count > 0 ? string.Join(" | ", detailParts) : string.Empty,
+                            Timestamp = i.InitialDetectionTime,
+                            ErrorCode = errParts.Count > 0 ? string.Join(" | ", errParts) : string.Empty,
+                            Payload = i
+                        };
+                    })
+                    .ToList();
+
+                var threatDisplay = string.IsNullOrWhiteSpace(first.ThreatName)
+                    ? (!string.IsNullOrWhiteSpace(first.ThreatId) ? $"Threat {first.ThreatId}" : "Unknown Threat")
+                    : first.ThreatName;
+
+                result.Add(new GroupedItemData<DefenderThreatDetectionInfo>
+                {
+                    GroupKey = grp.Key,
+                    Name = threatDisplay,
+                    SecondaryInfo = first.Severity,
+                    Version = first.Category,
+                    ExtraInfo = BuildStateBreakdown(grp.Select(i => i.CleaningAction)),
+                    StatusSummary = BuildStateBreakdown(grp.Select(i => i.IsActive ? $"{i.Status} (Active)" : i.Status)),
+                    Children = children
+                });
+            }
+
+            return result
+                .OrderByDescending(g => g.Children.Any(c => c.Payload.IsActive))
+                .ThenByDescending(g => g.DeviceCount)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public static List<GroupedItemData<DefenderExclusionInfo>> GroupDefenderExclusions(IEnumerable<DefenderExclusionInfo> items)
         {
             if (items == null) return new List<GroupedItemData<DefenderExclusionInfo>>();

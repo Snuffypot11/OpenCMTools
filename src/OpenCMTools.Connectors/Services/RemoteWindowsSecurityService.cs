@@ -6,6 +6,7 @@ using System.Management;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenCMTools.Connectors.Wmi;
+using OpenCMTools.Core.Analytics;
 using OpenCMTools.Core.Interfaces;
 using OpenCMTools.Core.Models;
 
@@ -488,6 +489,131 @@ namespace OpenCMTools.Connectors.Services
                 LastFullScan = WmiClient.GetDmtfDateTime(row, "FullScanEndTime"),
                 LastQuickScan = WmiClient.GetDmtfDateTime(row, "QuickScanEndTime")
             };
+        }
+
+        // =====================================================================
+        // 5b. Windows Defender Threat Detections (Live Endpoint WMI)
+        // =====================================================================
+        public async Task<IReadOnlyList<DefenderThreatDetectionInfo>> GetDefenderThreatDetectionsAsync(TargetDevice device, CancellationToken ct = default)
+        {
+            var threatCatalog = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var threatRows = await _wmi.QueryAsync(
+                    device.ConnectAddress,
+                    @"root\Microsoft\Windows\Defender",
+                    "SELECT * FROM MSFT_MpThreat",
+                    ct: ct).ConfigureAwait(false);
+                foreach (var t in threatRows)
+                {
+                    var tid = WmiClient.GetString(t, "ThreatID");
+                    if (!string.IsNullOrWhiteSpace(tid))
+                    {
+                        threatCatalog[tid] = t;
+                    }
+                }
+            }
+            catch
+            {
+                // MSFT_MpThreat catalog enrichment is optional; MSFT_MpThreatDetection still provides core detection info
+            }
+
+            var detectionRows = await _wmi.QueryAsync(
+                device.ConnectAddress,
+                @"root\Microsoft\Windows\Defender",
+                "SELECT * FROM MSFT_MpThreatDetection",
+                ct: ct).ConfigureAwait(false);
+
+            var list = new List<DefenderThreatDetectionInfo>(detectionRows.Count);
+            foreach (var r in detectionRows)
+            {
+                var threatId = WmiClient.GetString(r, "ThreatID");
+                threatCatalog.TryGetValue(threatId, out var catalogRow);
+
+                var threatName = catalogRow != null ? WmiClient.GetString(catalogRow, "ThreatName") : string.Empty;
+                int? severityId = catalogRow != null ? TryNullableInt(catalogRow, "SeverityID") : null;
+                int? categoryId = catalogRow != null ? TryNullableInt(catalogRow, "CategoryID") : null;
+                bool isActive = catalogRow != null && TryConvertBool(catalogRow.TryGetValue("IsActive", out var activeVal) ? activeVal : null);
+                bool didExecute = catalogRow != null && TryConvertBool(catalogRow.TryGetValue("DidThreatExecute", out var execVal) ? execVal : null);
+
+                int? statusId = TryNullableInt(r, "ThreatStatusID");
+                int? cleanId = TryNullableInt(r, "CleaningActionID");
+                int? sourceId = TryNullableInt(r, "DetectionSourceTypeID");
+                int? errCode = TryNullableInt(r, "ThreatStatusErrorCode");
+                uint pendingMask = TryNullableUInt(r, "AdditionalActionsBitMask") ?? 0u;
+                bool? actionSuccess = r.TryGetValue("ActionSuccess", out var succVal) && succVal != null
+                    ? TryConvertBool(succVal)
+                    : (bool?)null;
+
+                var resourcesText = string.Empty;
+                if (r.TryGetValue("Resources", out var resVal) && resVal != null)
+                {
+                    if (resVal is string[] resArr)
+                    {
+                        resourcesText = string.Join("; ", resArr.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+                    }
+                    else if (resVal is Array genericArr)
+                    {
+                        resourcesText = string.Join("; ", genericArr.Cast<object?>().Select(x => x?.ToString()?.Trim()).Where(s => !string.IsNullOrWhiteSpace(s)));
+                    }
+                    else
+                    {
+                        resourcesText = resVal.ToString()?.Trim() ?? string.Empty;
+                    }
+                }
+
+                list.Add(new DefenderThreatDetectionInfo
+                {
+                    DeviceName = device.DisplayName,
+                    DetectionId = WmiClient.GetString(r, "DetectionID"),
+                    ThreatId = threatId,
+                    ThreatName = string.IsNullOrWhiteSpace(threatName)
+                        ? (!string.IsNullOrWhiteSpace(threatId) ? $"Threat {threatId}" : "Unknown Threat")
+                        : threatName,
+                    Severity = DefenderHealthAnalyzer.MapThreatSeverity(severityId),
+                    Category = DefenderHealthAnalyzer.MapThreatCategory(categoryId),
+                    IsActive = isActive,
+                    DidThreatExecute = didExecute,
+                    Status = DefenderHealthAnalyzer.MapThreatStatus(statusId),
+                    CleaningAction = DefenderHealthAnalyzer.MapCleaningAction(cleanId),
+                    ActionSuccess = actionSuccess,
+                    DetectionSource = DefenderHealthAnalyzer.MapDetectionSource(sourceId),
+                    ProcessName = WmiClient.GetString(r, "ProcessName"),
+                    DomainUser = WmiClient.GetString(r, "DomainUser"),
+                    Resources = resourcesText,
+                    InitialDetectionTime = WmiClient.GetDmtfDateTime(r, "InitialDetectionTime"),
+                    RemediationTime = WmiClient.GetDmtfDateTime(r, "RemediationTime"),
+                    LastStatusChangeTime = WmiClient.GetDmtfDateTime(r, "LastThreatStatusChangeTime"),
+                    PendingActions = DefenderHealthAnalyzer.DecodePendingActionsBitmask(pendingMask),
+                    ErrorCodeHex = DefenderHealthAnalyzer.FormatErrorCodeHex(errCode),
+                    ProductVersion = WmiClient.GetString(r, "AMProductVersion")
+                });
+            }
+
+            return list
+                .OrderByDescending(d => d.InitialDetectionTime ?? DateTime.MinValue)
+                .ThenBy(d => d.ThreatName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static int? TryNullableInt(Dictionary<string, object?> row, string key)
+        {
+            if (!row.TryGetValue(key, out var val) || val == null) return null;
+            try
+            {
+                if (val is uint u) return unchecked((int)u);
+                return Convert.ToInt32(val);
+            }
+            catch
+            {
+                try { return unchecked((int)Convert.ToUInt32(val)); } catch { return null; }
+            }
+        }
+
+        private static uint? TryNullableUInt(Dictionary<string, object?> row, string key)
+        {
+            if (!row.TryGetValue(key, out var val) || val == null) return null;
+            try { return Convert.ToUInt32(val); } catch { return null; }
         }
 
         // =====================================================================

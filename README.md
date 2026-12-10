@@ -41,7 +41,7 @@
 1. **Remote Tools (11)**
    - **System Information** *(Multi-Device & Collection)* — 11 tabs (Operating Systems, Hardware, Disks, **Network** with NIC IPv4/IPv6, subnet, gateway, DNS, DHCP lease, MAC, link speed, VPN detection & **Flush DNS**, Applications with safe Remote Registry enumeration & uninstall, Windows Updates, Services control, Drivers, User Profiles with delete, Local Group Members, Batteries).
    - **Remote Software Center** *(Multi-Device & Collection)* — 4 tabs (Applications, Software Updates, Task Sequences, and Compliance Baselines via `root\ccm\dcm`) with bulk Install/Uninstall/Repair/Run/Evaluate.
-   - **Remote Windows Security** *(Multi-Device & Collection)* — 8 tabs (BitLocker with Suspend/Resume/Keys, TPM status & Clear TPM, Firmware for UEFI, Secure Boot & 2023 CA Certificate readiness + Update Task, Virtualization-Based Security for VBS, Credential Guard & HVCI, Defender status + Quick/Full Scan & Update Definitions, Defender Exclusions, Windows Firewall, and Firewall Rules with Enable/Disable).
+   - **Remote Windows Security** *(Multi-Device & Collection)* — 9 tabs (BitLocker with Suspend/Resume/Keys, TPM status & Clear TPM, Firmware for UEFI, Secure Boot & 2023 CA Certificate readiness + Update Task, Virtualization-Based Security for VBS, Credential Guard & HVCI, Defender status + Quick/Full Scan & Update Definitions, **Threat Detections** via live `MSFT_MpThreatDetection`, Defender Exclusions, Windows Firewall, and Firewall Rules with Enable/Disable).
    - **Remote Support Launcher** *(Single Device)* — Inspect active and disconnected user sessions natively via `wtsapi32.dll`, **Send Message**, **Disconnect**, or **Log Off** sessions *(with confirmation)*, and launch **MECM Remote Control** (`CmRcViewer.exe`, auto-detected), **RDP** (`mstsc.exe`), or **RDP Shadow** *(defaulting to Control + User Consent enabled, with an explicit warning and confirmation if disabling consent)*.
    - **Remote Event Viewer** — Split-pane viewer matching Remote Registry style with hierarchical Windows + Applications & Services log tree, auto-applying XPath + client-side filters, pagination, General/XML detail pane, and CSV export.
    - **Remote Registry Editor** — Native remote registry explorer (`HKLM`, `HKU`, `HKCR`, `HKCC`) with path jump bar, value inspection, Set/Delete Value, and one-click `RemoteRegistry` service start.
@@ -54,7 +54,7 @@
 - **OpenCMTools Settings** — External Tools (`PsExec`, auto-detected `CMTrace.exe`, `OneTrace.exe`, `CmRcViewer.exe`), concurrency/timeout/fast-offline settings, Light/Dark/System theme, **Icon Style** (`Fluent Duotone` / `Crisp Monochrome Outline` with MECM Console sync), safety controls, and manual GitHub Releases update check.
 
 ### Embedded Console Dashboards (*Assets and Compliance → Overview → OpenCMTools*)
-All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app) and support **always-on nested chart filtering** (charts re-slice dynamically across active filters), Excel-style per-column text/multi-select, numeric range (`>=`/`>` & `<=`/`<`), and calendar date-range filtering with consistent bottom-footer **Clear Filters**:
+All 14 dashboards live directly under **OpenCMTools** in the MECM Console (and in the standalone app) and support **always-on nested chart filtering** (charts re-slice dynamically across active filters), Excel-style per-column text/multi-select, numeric range (`>=`/`>` & `<=`/`<`), calendar date-range filtering, and **right-click column header sorting** (`A to Z / Z to A`, `Lowest to Highest`, `Earliest to Latest`) with consistent bottom-footer **Clear Filters**:
 
 1. **Active Directory Cleanup Tool** — Compares AD OUs against ConfigMgr Collections with interactive pie chart (`ConfigMgr`, `Both`, `Active Directory`), 15-column grid, cleanup actions, error drawer, and CSV export.
 2. **BitLocker Compliance** — Audits on-premises BitLocker recovery key storage in AD & ConfigMgr alongside encryption and compliance status with two interactive pie charts, OU/Collection toggle, error drawer, and CSV export.
@@ -67,14 +67,15 @@ All 13 dashboards live directly under **OpenCMTools** in the MECM Console (and i
 9. **LAPS Dashboard** — Audits both Legacy Microsoft LAPS and Windows LAPS passwords & client install state with two interactive pie charts, 8-column grid, error drawer, and CSV export.
 10. **MECM Site and Infrastructure Health** — Monitors ConfigMgr site component health, site system storage free space (with SQL Server auto-growth awareness), and Software Update Point (WSUS) synchronization status.
 11. **Microsoft 365 Apps (Office 365)** — Audits M365 update channels, build currency (using live MECM SUP updates, optional local JSON override, or channel peer comparison), `x64`/`x86` architecture, `OfficeMgmtCOM` management state, legacy MSI Office detection, and product suites with **Select Charts**.
-12. **Software Updates Deployment Status** — Analyzes collection update compliance with deployed-only toggle, Software Update Group filter, age slider, 6 classification checkboxes, `Device Compliance Status` & `Missing Updates By Category` pie charts, remediation actions, and CSV export.
-13. **Windows 11 Readiness and OS Servicing** — Audits Windows feature-update End-of-Servicing lifecycle (live MECM Lifecycle → optional local JSON override → built-in catalog with Win11 26H2 & offline Forward Build Detection) alongside Windows 11 upgrade readiness from `SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS`, TPM 2.0, Secure Boot, RAM, and disk space.
+12. **Microsoft Defender and Endpoint Protection** — Audits Defender AV/Real-Time Protection health, signature currency & age, **MDE / Sense onboarding status**, pending actions, and MECM threat detection history across two tabs with **Select Charts** and one-click remediation.
+13. **Software Updates Deployment Status** — Analyzes collection update compliance with deployed-only toggle, Software Update Group filter, age slider, 6 classification checkboxes, `Device Compliance Status` & `Missing Updates By Category` pie charts, remediation actions, and CSV export.
+14. **Windows 11 Readiness and OS Servicing** — Audits Windows feature-update End-of-Servicing lifecycle (live MECM Lifecycle → optional local JSON override → built-in catalog with Win11 26H2 & offline Forward Build Detection) alongside Windows 11 upgrade readiness from `SMS_G_System_UPGRADE_EXPERIENCE_INDICATORS`, TPM 2.0, Secure Boot, RAM, and disk space.
 
 ### Standalone Launcher (`OpenCMTools.App.exe`)
 
 ![OpenCMTools Standalone Launcher](docs/assets/images/standalone-launcher.png)
 
-Target manual devices or MECM Device Collections, search all 54 endpoint tools, launch any of the 13 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
+Target manual devices or MECM Device Collections, search all 54 endpoint tools, launch any of the 14 dashboards, check for updates manually, and configure settings directly outside the MECM Admin Console.
 
 ---
 

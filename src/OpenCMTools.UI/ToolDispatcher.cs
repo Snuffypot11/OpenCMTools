@@ -55,6 +55,7 @@ namespace OpenCMTools.UI
                 ToolActionKeys.DashboardBoundaryAudit => new BoundaryAuditDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 ToolActionKeys.DashboardSiteHealth => new SiteHealthDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 ToolActionKeys.DashboardOffice365Apps => new Office365AppsDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
+                ToolActionKeys.DashboardDefender => new DefenderDashboardView(smsClient, smsServer ?? string.Empty, siteCode ?? string.Empty, settings),
                 _ => new OpenCMToolsHomeDashboardView(smsServer, siteCode, settings)
             };
         }
@@ -67,6 +68,7 @@ namespace OpenCMTools.UI
             ToolActionKeys.DashboardClientHealth => "Client Health and Activity",
             ToolActionKeys.DashboardComplianceBaselines => "Compliance Baselines",
             ToolActionKeys.DashboardContentDistribution => "Content Distribution Monitor",
+            ToolActionKeys.DashboardDefender => "Microsoft Defender and Endpoint Protection",
             ToolActionKeys.DashboardDeploymentStatus => "Deployment Status Monitor",
             ToolActionKeys.DashboardHardwareFirmwareAudit => "Hardware and Firmware Audit",
             ToolActionKeys.DashboardLaps => "LAPS Dashboard",

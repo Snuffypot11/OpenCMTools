@@ -323,6 +323,33 @@
           </ActionDescription>
         </Actions>
       </RootNodeDescription>
+    <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000114" Id="OpenCMToolsDefenderNode" DisplayName="Microsoft Defender and Endpoint Protection" Description="Audit Microsoft Defender Antivirus status, signature currency, MDE onboarding, and threat detection history">
+      <ImagesDescription>
+        <ResourceAssembly>
+          <Assembly>OpenCMTools.Icons.dll</Assembly>
+          <Type>OpenCMTools.Icons.ConsoleIcons.resources</Type>
+          </ResourceAssembly>
+        <ImageResourceName>DashDefender</ImageResourceName>
+        </ImagesDescription>
+      <ViewAssemblyDescriptions>
+        <ViewAssemblyDescription>
+          <Assembly>OpenCMTools.ConsoleExtension.dll</Assembly>
+          <Type>OpenCMTools.ConsoleExtension.DefenderDashboardConsoleView</Type>
+          </ViewAssemblyDescription>
+        </ViewAssemblyDescriptions>
+      <Actions>
+        <ActionDescription Class="Executable" DisplayName="Open in New Window" MnemonicDisplayName="Open in New Window" Description="Open Microsoft Defender and Endpoint Protection in a separate window">
+          <ShowOn>
+            <string>ContextMenu</string>
+            <string>DefaultHomeTab</string>
+            </ShowOn>
+          <Executable>
+            <FilePath>{{OPENCMTOOLS_INSTALL_DIR}}\OpenCMTools.App.exe</FilePath>
+            <Parameters>--action Dashboard.Defender</Parameters>
+            </Executable>
+          </ActionDescription>
+        </Actions>
+      </RootNodeDescription>
     <RootNodeDescription NamespaceGuid="b7f2b410-91b5-4c8a-88a1-000000000106" Id="OpenCMToolsSoftwareUpdatesNode" DisplayName="Software Updates Deployment Status" Description="Track Software Update compliance and missing updates by category">
       <ImagesDescription>
         <ResourceAssembly>

@@ -46,7 +46,7 @@ Inspect and act on Software Center deployments directly from the admin console â
 
 ---
 
-## Remote Windows Security (Multi-Device, 8 Tabs)
+## Remote Windows Security (Multi-Device, 9 Tabs)
 
 Audit and remediate endpoint security posture across one or many devices simultaneously.
 
@@ -59,6 +59,7 @@ Audit and remediate endpoint security posture across one or many devices simulta
 | **Firmware** | UEFI enabled, Secure Boot state, BIOS version, **Secure Boot 2023 CA Certificate** update readiness (`WindowsUEFICA2023Capable`), status, error code, and confidence level | **Run Secure Boot Task** (`\Microsoft\Windows\PI\Secure-Boot-Update`) |
 | **Virtualization-Based Security** | VBS status (`Running` / `Enabled (Not Running)` / `Not Enabled`), Credential Guard, HVCI (Memory Integrity), running & configured security services | Live refresh & CSV export |
 | **Defender** | Antivirus enabled, Real-Time Protection, Antimalware Client Version, Engine Version, Signature Version, Last Signature Update, Last Quick/Full Scan (`root\Microsoft\Windows\Defender`) | **Quick Scan**, **Full Scan**, **Update Definitions** |
+| **Threat Detections** | Live Windows Defender threat detections (`MSFT_MpThreatDetection` + `MSFT_MpThreat`): threat name, severity, category, status, active flag, cleaning action, detection source, process, user, affected resource paths, detection time, pending actions, and error code | **Quick Scan**, **Full Scan**, **Update Definitions**, CSV Export |
 | **Defender Exclusions** | Configured Path, Extension, Process, and IP Address exclusions | Audit & CSV export |
 | **Windows Firewall** | Domain, Private, and Public profile enabled states and default Inbound/Outbound actions *(queried from `ActiveStore` to reflect GPO/MDM overrides)* | Audit & CSV export |
 | **Firewall Rules** | Display name, Action (`Allow`/`Block`), Direction (`Inbound`/`Outbound`), Profiles, Enabled state (`root\StandardCimv2:MSFT_NetFirewallRule`) | **Enable Rule**, **Disable Rule** |

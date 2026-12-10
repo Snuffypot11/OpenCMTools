@@ -266,6 +266,7 @@ namespace OpenCMTools.Tests
                 "ComplianceBaselinesDashboardView",
                 "ContentDistributionDashboardView",
                 "ContentStatusDetailWindow",
+                "DefenderDashboardView",
                 "DeploymentStatusDashboardView",
                 "DeploymentDetailWindow",
                 "HardwareFirmwareAuditDashboardView",

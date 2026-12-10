@@ -19,6 +19,7 @@ namespace OpenCMTools.Core.Interfaces
         Task<VbsStatusInfo> GetVbsStatusAsync(TargetDevice device, CancellationToken ct = default);
 
         Task<DefenderStatusInfo> GetDefenderStatusAsync(TargetDevice device, CancellationToken ct = default);
+        Task<IReadOnlyList<DefenderThreatDetectionInfo>> GetDefenderThreatDetectionsAsync(TargetDevice device, CancellationToken ct = default);
         Task<IReadOnlyList<DefenderExclusionInfo>> GetDefenderExclusionsAsync(TargetDevice device, CancellationToken ct = default);
 
         Task<IReadOnlyList<FirewallProfileInfo>> GetFirewallProfilesAsync(TargetDevice device, CancellationToken ct = default);

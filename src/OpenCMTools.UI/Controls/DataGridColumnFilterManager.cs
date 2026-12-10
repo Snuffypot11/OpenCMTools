@@ -14,11 +14,12 @@ namespace OpenCMTools.UI.Controls
     /// Attaches interactive Excel-style filter icons to DataGrid column headers and manages
     /// themed Popup editing, cumulative evaluation, and header status highlights.
     /// </summary>
-    public sealed class DataGridColumnFilterManager<T>
+    public sealed class DataGridColumnFilterManager<T> : IDataGridColumnFilterBridge
     {
         private readonly Dictionary<string, ColumnFilterDefinition<T>> _definitions = new Dictionary<string, ColumnFilterDefinition<T>>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ColumnFilterCriterion> _criteria = new Dictionary<string, ColumnFilterCriterion>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ColumnFilterHeaderControl> _headers = new Dictionary<string, ColumnFilterHeaderControl>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<DataGridColumn, string> _columnToKey = new Dictionary<DataGridColumn, string>();
         private readonly Func<IEnumerable<T>> _getContextRows;
         private readonly Action _onFiltersChanged;
         private readonly AppThemePreference _theme;
@@ -65,9 +66,14 @@ namespace OpenCMTools.UI.Controls
                 var headerControl = new ColumnFilterHeaderControl(def.ColumnKey, def.HeaderText);
                 headerControl.FilterButtonClicked += OpenPopupForColumn;
                 _headers[def.ColumnKey] = headerControl;
+                _columnToKey[column] = def.ColumnKey;
                 column.Header = headerControl;
             }
+
+            DataGridHeaderSortHelper.SetFilterBridge(grid, this);
         }
+
+        public AppThemePreference Theme => _theme;
 
         public bool HasActiveFilters => _criteria.Values.Any(c => c != null && c.IsActive);
 
@@ -89,6 +95,39 @@ namespace OpenCMTools.UI.Controls
             {
                 bool active = _criteria.TryGetValue(kv.Key, out var crit) && crit != null && crit.IsActive;
                 kv.Value.SetFilterState(active, active ? crit!.FormatSummary() : null);
+            }
+        }
+
+        public bool TryGetColumnInfo(DataGridColumn column, out string columnKey, out string headerText, out ColumnFilterKind filterKind, out bool hasActiveFilter)
+        {
+            if (column != null &&
+                _columnToKey.TryGetValue(column, out var key) &&
+                _definitions.TryGetValue(key, out var def))
+            {
+                columnKey = key;
+                headerText = def.HeaderText;
+                filterKind = def.Kind;
+                hasActiveFilter = _criteria.TryGetValue(key, out var crit) && crit != null && crit.IsActive;
+                return true;
+            }
+
+            columnKey = string.Empty;
+            headerText = string.Empty;
+            filterKind = ColumnFilterKind.TextAndValues;
+            hasActiveFilter = false;
+            return false;
+        }
+
+        public void OpenFilterPopup(FrameworkElement anchor, string columnKey) =>
+            OpenPopupForColumn(anchor, columnKey);
+
+        public void ClearColumnFilter(string columnKey)
+        {
+            if (string.IsNullOrWhiteSpace(columnKey)) return;
+            if (_criteria.Remove(columnKey))
+            {
+                RefreshHeaderIndicators();
+                _onFiltersChanged();
             }
         }
 
