@@ -1,0 +1,172 @@
+<UserControl x:Class="OpenCMTools.UI.Views.Dashboards.DefenderDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:OpenCMTools.UI.Controls"
+             Background="{DynamicResource AppBackgroundBrush}">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="240" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+      <TextBlock x:Name="DataSourcesBadge"
+                 DockPanel.Dock="Right"
+                 VerticalAlignment="Center"
+                 FontSize="11"
+                 Foreground="{DynamicResource SecondaryTextBrush}"
+                 Text="Sources: SMS_CombinedDeviceResources (+ Optional EP / MDE / Threats HINV)" />
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="Microsoft Defender and Endpoint Protection"
+                   FontSize="24"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   VerticalAlignment="Center" />
+        <Button x:Name="PopOutButton"
+                Content="↗"
+                ToolTip="Open in separate window"
+                Margin="10,0,0,0"
+                Padding="7,2"
+                Style="{DynamicResource StandardButton}"
+                Click="PopOut_Click" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Collection Selector + Search + Scan + Select Charts -->
+    <Grid Grid.Row="1" Margin="0,0,0,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="80" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <TextBlock Grid.Column="0" Text="Collections:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+      <controls:MultiSelectDropdown x:Name="CollectionDropdown" Grid.Column="1" />
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <TextBox x:Name="SearchBox" Width="165" Padding="5,3" Margin="0,0,8,0" TextChanged="SearchBox_TextChanged" />
+        <Button x:Name="ScanButton" Content="Scan" Width="85" Style="{DynamicResource PrimaryButton}" Click="Scan_Click" />
+        <Border Width="1" Background="{DynamicResource BorderBrushSubtle}" Margin="10,3" />
+        <Button Content="Select Charts" Style="{DynamicResource StandardButton}" Click="SelectCharts_Click" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Dynamic Nested Chart Strip -->
+    <ScrollViewer Grid.Row="2"
+                  Margin="0,0,0,10"
+                  HorizontalScrollBarVisibility="Auto"
+                  VerticalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="ChartsStripPanel" Orientation="Horizontal" />
+    </ScrollViewer>
+
+    <!-- 2 Tabbed Grids: Device Protection Status & Threat Detections & History -->
+    <TabControl x:Name="DefenderTabs"
+                Grid.Row="3"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrushSubtle}"
+                Margin="0,0,0,8"
+                SelectionChanged="DefenderTabs_SelectionChanged">
+      <TabItem x:Name="DevicesTab" Header="Device Protection Status">
+        <DataGrid x:Name="DevicesGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="4">
+          <DataGrid.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Windows Defender - Update Definitions" Click="UpdateDefinitions_Click" />
+              <MenuItem Header="Windows Defender - Quick Scan" Click="QuickScan_Click" />
+              <MenuItem Header="Windows Defender - Full Scan" Click="FullScan_Click" />
+              <Separator />
+              <MenuItem Header="Open in Remote Windows Security (Defender)" Click="OpenRemoteSecurityDefender_Click" />
+              <Separator />
+              <MenuItem Header="Add Selected Device(s) to Collection" Click="AddToCollection_Click" />
+              <MenuItem Header="Hardware Inventory Cycle" Click="HardwareInventory_Click" />
+              <MenuItem Header="System Information" Click="SystemInfo_Click" />
+              <MenuItem Header="Remote Log Viewer" Click="RemoteLogViewer_Click" />
+            </ContextMenu>
+          </DataGrid.ContextMenu>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Device Name" Binding="{Binding Name}" Width="140" />
+            <DataGridTextColumn Header="Protection Health" Binding="{Binding ProtectionHealth}" Width="130" />
+            <DataGridTextColumn Header="MDE Onboarding" Binding="{Binding MdeOnboardingStatus}" Width="165" />
+            <DataGridTextColumn Header="Real-Time Protection" Binding="{Binding RealTimeProtection}" Width="145" />
+            <DataGridTextColumn Header="AV Enabled" Binding="{Binding AntivirusEnabledLabel}" Width="95" />
+            <DataGridTextColumn Header="Signature Currency" Binding="{Binding SignatureCurrency}" Width="140" />
+            <DataGridTextColumn Header="Sig Age (Days)" Binding="{Binding SignatureAgeDisplay}" SortMemberPath="SignatureAgeDays" Width="115" />
+            <DataGridTextColumn Header="AV Signature Version" Binding="{Binding AntivirusSignatureVersion}" Width="145" />
+            <DataGridTextColumn Header="Last Sig Update" Binding="{Binding AntivirusSignatureUpdated, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+            <DataGridTextColumn Header="Platform Version" Binding="{Binding ClientVersion}" Width="125" />
+            <DataGridTextColumn Header="Engine Version" Binding="{Binding EngineVersion}" Width="115" />
+            <DataGridTextColumn Header="Threat Status" Binding="{Binding InfectionStatus}" Width="130" />
+            <DataGridTextColumn Header="Last Threat" Binding="{Binding LastThreatName}" Width="170" />
+            <DataGridTextColumn Header="Last Threat Time" Binding="{Binding LastInfectionTime, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+            <DataGridTextColumn Header="Pending Actions" Binding="{Binding PendingActionsSummary}" Width="140" />
+            <DataGridTextColumn Header="Last Quick Scan" Binding="{Binding LastQuickScanEnd, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+            <DataGridTextColumn Header="Last Full Scan" Binding="{Binding LastFullScanEnd, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+            <DataGridTextColumn Header="MDE Last Connected" Binding="{Binding MdeLastConnected, StringFormat=yyyy-MM-dd HH:mm}" Width="140" />
+            <DataGridTextColumn Header="EP Deployment" Binding="{Binding DeploymentState}" Width="120" />
+            <DataGridTextColumn Header="Product Status Flags" Binding="{Binding ProductStatusSummary}" Width="240" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+
+      <TabItem x:Name="ThreatsTab" Header="Threat Detections &amp; History">
+        <DockPanel Margin="4">
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SidebarBrush}"
+                  BorderBrush="{DynamicResource BorderBrushSubtle}"
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Padding="10,6"
+                  Margin="0,0,0,6">
+            <TextBlock x:Name="ThreatRetentionBannerText"
+                       FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap"
+                       Text="MECM Threat History Retention: Run Scan to check the site's 'Delete Aged Threat Data' maintenance task (MECM default is 30 days)." />
+          </Border>
+          <DataGrid x:Name="ThreatsGrid" Style="{DynamicResource OpenCMToolsDataGrid}">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Open in Remote Windows Security (Defender)" Click="OpenThreatRowRemoteSecurity_Click" />
+                <Separator />
+                <MenuItem Header="Windows Defender - Update Definitions" Click="ThreatUpdateDefinitions_Click" />
+                <MenuItem Header="Windows Defender - Quick Scan" Click="ThreatQuickScan_Click" />
+                <MenuItem Header="Windows Defender - Full Scan" Click="ThreatFullScan_Click" />
+                <Separator />
+                <MenuItem Header="Add Selected Device(s) to Collection" Click="ThreatAddToCollection_Click" />
+                <MenuItem Header="System Information" Click="ThreatSystemInfo_Click" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Device Name" Binding="{Binding DeviceName}" Width="140" />
+              <DataGridTextColumn Header="Threat Name" Binding="{Binding ThreatName}" Width="210" />
+              <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="95" />
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="150" />
+              <DataGridTextColumn Header="Detection Time" Binding="{Binding DetectionTime, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+              <DataGridTextColumn Header="Cleaning Action" Binding="{Binding CleaningAction}" Width="125" />
+              <DataGridTextColumn Header="Action Outcome" Binding="{Binding ActionOutcome}" Width="115" />
+              <DataGridTextColumn Header="Detection Source" Binding="{Binding DetectionSource}" Width="150" />
+              <DataGridTextColumn Header="User" Binding="{Binding UserName}" Width="140" />
+              <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="165" />
+              <DataGridTextColumn Header="Path" Binding="{Binding ResourcePath}" Width="240" />
+              <DataGridTextColumn Header="Pending Actions" Binding="{Binding PendingActions}" Width="125" />
+              <DataGridTextColumn Header="Error Code" Binding="{Binding ErrorCodeHex}" Width="105" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+
+    <DockPanel Grid.Row="4">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+        <TextBlock x:Name="FilterStatusText" Margin="0,0,14,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        <Button x:Name="ClearFiltersButton" Content="Clear Filters" Margin="0,0,8,0" Visibility="Collapsed" Style="{DynamicResource StandardButton}" Click="ClearFilters_Click" />
+        <Button Content="Add Filtered to Collection" Margin="0,0,8,0" Style="{DynamicResource StandardButton}" Click="AddFilteredToCollection_Click" />
+        <Button Content="Export Active Tab CSV" Style="{DynamicResource StandardButton}" Click="ExportCsv_Click" />
+      </StackPanel>
+      <controls:ErrorDrawerControl x:Name="ErrorDrawer" />
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -425,4 +425,16 @@ namespace OpenCMTools.ConsoleExtension
         public Office365AppsConsoleView() : base() { }
         protected override Type ControllerType { get { return typeof(Office365AppsController); } }
     }
+
+    public sealed class DefenderDashboardController : OpenCMToolsDashboardControllerBase
+    {
+        public DefenderDashboardController() : base() { }
+        protected override string DashboardKey { get { return ToolActionKeys.DashboardDefender; } }
+    }
+
+    public sealed class DefenderDashboardConsoleView : OpenCMToolsDashboardViewDescriptionBase
+    {
+        public DefenderDashboardConsoleView() : base() { }
+        protected override Type ControllerType { get { return typeof(DefenderDashboardController); } }
+    }
 }

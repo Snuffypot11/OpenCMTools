@@ -45,6 +45,7 @@ namespace OpenCMTools.Core.Interfaces
         Task<BoundaryAuditSnapshot> GetBoundaryAuditSnapshotAsync(string server, string siteCode, CancellationToken ct = default);
         Task<SiteHealthSnapshot> GetSiteHealthSnapshotAsync(string server, string siteCode, CancellationToken ct = default);
         Task<Office365ScanResult> GetOffice365InventoryAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
+        Task<DefenderDashboardSnapshot> GetDefenderSnapshotAsync(string server, string siteCode, IEnumerable<string> collectionIds, CancellationToken ct = default);
     }
 
     public interface IActiveDirectoryClient

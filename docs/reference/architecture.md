@@ -8,7 +8,7 @@ OpenCMTools is a clean multi-project C# / WPF solution targeting **.NET Framewor
 |---|---|---|
 | `OpenCMTools.Core` | `net48;net8.0` | Domain models, `ClientActionRegistry`, `BulkActionRunner`, `MultiDeviceGrouper`, dashboard analytics, `SettingsService`, `CsvExporter`, `GitHubUpdateChecker`, Named-Pipe IPC |
 | `OpenCMTools.Connectors` | `net48` | Native Windows/MECM connectors: `WmiClient`, `DeviceReachabilityChecker`, `SmsProviderClient`, `ActiveDirectoryClient`, `SystemInfoCollector`, `EndpointActionService`, `RemoteWindowsSecurityService`, `RemoteEventViewerService`, `RemoteRegistryService` |
-| `OpenCMTools.UI` | `net48` (WPF) | All tool windows, 13 dashboards, reusable controls (`ExpandableGroupedGridControl`, `InteractivePieChart`, `VectorIcon`, `ErrorDrawerControl`), Light/Dark themes, `ThemeManager`, `ConsoleIconSyncService`, `ToolDispatcher` |
+| `OpenCMTools.UI` | `net48` (WPF) | All tool windows, 14 dashboards, reusable controls (`ExpandableGroupedGridControl`, `InteractivePieChart`, `VectorIcon`, `ErrorDrawerControl`), Light/Dark themes, `ThemeManager`, `ConsoleIconSyncService`, `ToolDispatcher` |
 | `OpenCMTools.App` | `net48` (WPF EXE) | Standalone launcher (`MainLauncherWindow`), CLI dispatcher, Named-Pipe multi-select aggregator, embedded Option B `OpenCMTools.ico` |
 | `OpenCMTools.ConsoleExtension` | `net48` | In-process MECM Console bridge (`OpenCMToolsActionHandler.cs` + `DashboardConsoleViews.cs`, pure C# 5.0) |
 | `OpenCMTools.ConfigMgrSdk.Stubs` | `net48` | Minimal compile-time stub interfaces for CI builds — **zero Microsoft proprietary SDK DLLs are committed** |

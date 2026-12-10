@@ -1686,6 +1686,28 @@ namespace OpenCMTools.Connectors.SmsProvider
             return null;
         }
 
+        private static bool? GetNullableBool(Dictionary<string, object?> row, string key)
+        {
+            if (row.TryGetValue(key, out var val) && val != null)
+            {
+                if (val is bool b) return b;
+                var s = val.ToString()?.Trim();
+                if (string.Equals(s, "true", StringComparison.OrdinalIgnoreCase) || s == "1") return true;
+                if (string.Equals(s, "false", StringComparison.OrdinalIgnoreCase) || s == "0") return false;
+                try { return Convert.ToBoolean(val); } catch { }
+            }
+            return null;
+        }
+
+        private static uint? GetNullableUInt32(Dictionary<string, object?> row, string key)
+        {
+            if (row.TryGetValue(key, out var val) && val != null)
+            {
+                try { return Convert.ToUInt32(val); } catch { }
+            }
+            return null;
+        }
+
         private static int[] ParseIntArray(object value)
         {
             if (value is ushort[] u16) return u16.Select(x => (int)x).ToArray();

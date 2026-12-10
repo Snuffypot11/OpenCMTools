@@ -1095,6 +1095,359 @@ namespace OpenCMTools.Connectors.SmsProvider
             return result;
         }
 
+        // ---- Dashboard 14: Microsoft Defender and Endpoint Protection ----
+
+        public async Task<DefenderDashboardSnapshot> GetDefenderSnapshotAsync(
+            string server,
+            string siteCode,
+            IEnumerable<string> collectionIds,
+            CancellationToken ct = default)
+        {
+            var ns = SiteNamespace(siteCode);
+            var ids = NormalizeIds(collectionIds);
+            var resourceFilter = await ResolveCollectionResourceIdsAsync(server, ns, ids, ct).ConfigureAwait(false);
+            var errors = new List<DeviceErrorEntry>();
+
+            // 1. Primary device & EP status telemetry from SMS_CombinedDeviceResources
+            List<Dictionary<string, object?>> combRows;
+            try
+            {
+                combRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT ResourceID, Name, Domain, IsClient, IsActive, " +
+                    "EPEnabled, EPAntivirusEnabled, EPAntispywareEnabled, EPClientVersion, EPEngineVersion, " +
+                    "EPAntivirusSignatureLastVersion, EPAntivirusSignatureLastUpdateDateTime, " +
+                    "EPAntispywareSignatureLastVersion, EPAntispywareSignatureLastUpdateDateTime, " +
+                    "EPDeploymentState, EPDeploymentDescription, EPDeploymentErrorCode, " +
+                    "EPPolicyApplicationState, EPPolicyApplicationDescription, EPPolicyApplicationErrorCode, " +
+                    "EPProductStatus, EPLastQuickScanDateTimeEnd, EPLastFullScanDateTimeEnd, " +
+                    "EPInfectionStatus, EPLastThreatName, EPLastInfectionTime, " +
+                    "EPPendingFullScan, EPPendingReboot, EPPendingOfflineScan, EPPendingManualSteps " +
+                    "FROM SMS_CombinedDeviceResources",
+                    ct: ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Fallback for older MECM schema builds missing newer EP columns
+                combRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT * FROM SMS_CombinedDeviceResources",
+                    ct: ct).ConfigureAwait(false);
+            }
+
+            // Optional OS info from SMS_R_System
+            var osMap = new Dictionary<string, (string Os, string Build)>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var sysRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    "SELECT ResourceID, OperatingSystemNameandVersion, Build FROM SMS_R_System",
+                    ct: ct).ConfigureAwait(false);
+                foreach (var sr in sysRows)
+                {
+                    var rid = WmiClient.GetString(sr, "ResourceID");
+                    if (!string.IsNullOrEmpty(rid))
+                    {
+                        osMap[rid] = (WmiClient.GetString(sr, "OperatingSystemNameandVersion"), WmiClient.GetString(sr, "Build"));
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Optional Hardware Inventory: SMS_G_System_AntimalwareHealthStatus (RTP/engine details + sig age)
+            bool hasAmHealth = false;
+            var amHealthMap = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_G_System_AntimalwareHealthStatus", ct: ct).ConfigureAwait(false);
+                hasAmHealth = true;
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    if (!string.IsNullOrEmpty(rid)) amHealthMap[rid] = r;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new DeviceErrorEntry
+                {
+                    Source = "SMS_G_System_AntimalwareHealthStatus",
+                    Message = $"Antimalware Health inventory class unavailable (optional): {ex.Message}"
+                });
+            }
+
+            // 3. Optional Hardware Inventory: SMS_G_System_EndpointProtectionStatus
+            bool hasEpStatus = false;
+            var epStatusMap = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_G_System_EndpointProtectionStatus", ct: ct).ConfigureAwait(false);
+                hasEpStatus = true;
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    if (!string.IsNullOrEmpty(rid)) epStatusMap[rid] = r;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new DeviceErrorEntry
+                {
+                    Source = "SMS_G_System_EndpointProtectionStatus",
+                    Message = $"Endpoint Protection Status inventory class unavailable (optional): {ex.Message}"
+                });
+            }
+
+            // 4. Optional Hardware Inventory: SMS_G_System_AdvancedThreatProtectionHealthStatus (MDE / Sense onboarding)
+            bool hasMde = false;
+            var mdeMap = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var rows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_G_System_AdvancedThreatProtectionHealthStatus", ct: ct).ConfigureAwait(false);
+                hasMde = true;
+                foreach (var r in rows)
+                {
+                    var rid = WmiClient.GetString(r, "ResourceID");
+                    if (!string.IsNullOrEmpty(rid)) mdeMap[rid] = r;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new DeviceErrorEntry
+                {
+                    Source = "SMS_G_System_AdvancedThreatProtectionHealthStatus",
+                    Message = $"MDE / Sense onboarding class unavailable (optional): {ex.Message}"
+                });
+            }
+
+            var rawDevices = new List<DefenderDeviceStatusRow>();
+            var deviceNameByRid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var r in combRows)
+            {
+                var rid = WmiClient.GetString(r, "ResourceID");
+                if (string.IsNullOrEmpty(rid)) continue;
+                var devName = WmiClient.GetString(r, "Name");
+                if (!string.IsNullOrEmpty(devName)) deviceNameByRid[rid] = devName;
+
+                if (ids.Count > 0 && !resourceFilter.Contains(rid)) continue;
+
+                osMap.TryGetValue(rid, out var osTuple);
+
+                var row = new DefenderDeviceStatusRow
+                {
+                    ResourceId = rid,
+                    Name = devName,
+                    Domain = WmiClient.GetString(r, "Domain"),
+                    OperatingSystem = osTuple.Os ?? string.Empty,
+                    OsBuild = osTuple.Build ?? string.Empty,
+                    IsClient = GetNullableBool(r, "IsClient") ?? false,
+                    IsActive = GetNullableBool(r, "IsActive") ?? false,
+                    EpEnabled = GetNullableBool(r, "EPEnabled"),
+                    AntivirusEnabled = GetNullableBool(r, "EPAntivirusEnabled"),
+                    AntispywareEnabled = GetNullableBool(r, "EPAntispywareEnabled"),
+                    ClientVersion = WmiClient.GetString(r, "EPClientVersion"),
+                    EngineVersion = WmiClient.GetString(r, "EPEngineVersion"),
+                    AntivirusSignatureVersion = WmiClient.GetString(r, "EPAntivirusSignatureLastVersion"),
+                    AntivirusSignatureUpdated = WmiClient.GetDmtfDateTime(r, "EPAntivirusSignatureLastUpdateDateTime"),
+                    AntispywareSignatureVersion = WmiClient.GetString(r, "EPAntispywareSignatureLastVersion"),
+                    AntispywareSignatureUpdated = WmiClient.GetDmtfDateTime(r, "EPAntispywareSignatureLastUpdateDateTime"),
+                    LastQuickScanEnd = WmiClient.GetDmtfDateTime(r, "EPLastQuickScanDateTimeEnd"),
+                    LastFullScanEnd = WmiClient.GetDmtfDateTime(r, "EPLastFullScanDateTimeEnd"),
+                    DeploymentStateCode = GetNullableInt32(r, "EPDeploymentState"),
+                    DeploymentErrorCode = GetNullableInt32(r, "EPDeploymentErrorCode"),
+                    PolicyApplicationStateCode = GetNullableInt32(r, "EPPolicyApplicationState"),
+                    ProductStatusMask = GetNullableUInt32(r, "EPProductStatus") ?? 0u,
+                    InfectionStatusCode = GetNullableInt32(r, "EPInfectionStatus"),
+                    LastThreatName = WmiClient.GetString(r, "EPLastThreatName"),
+                    LastInfectionTime = WmiClient.GetDmtfDateTime(r, "EPLastInfectionTime"),
+                    PendingFullScan = GetNullableBool(r, "EPPendingFullScan") ?? false,
+                    PendingReboot = GetNullableBool(r, "EPPendingReboot") ?? false,
+                    PendingOfflineScan = GetNullableBool(r, "EPPendingOfflineScan") ?? false,
+                    PendingManualSteps = GetNullableBool(r, "EPPendingManualSteps") ?? false
+                };
+
+                var depDesc = WmiClient.GetString(r, "EPDeploymentDescription");
+                if (!string.IsNullOrWhiteSpace(depDesc)) row.DeploymentState = depDesc;
+                var polDesc = WmiClient.GetString(r, "EPPolicyApplicationDescription");
+                if (!string.IsNullOrWhiteSpace(polDesc)) row.PolicyApplicationState = polDesc;
+
+                if (amHealthMap.TryGetValue(rid, out var am))
+                {
+                    row.EpEnabled ??= GetNullableBool(am, "Enabled");
+                    row.AntivirusEnabled ??= GetNullableBool(am, "AntivirusEnabled");
+                    row.AntispywareEnabled ??= GetNullableBool(am, "AntispywareEnabled");
+                    row.RtpEnabled ??= GetNullableBool(am, "RtpEnabled");
+                    row.OnAccessProtectionEnabled ??= GetNullableBool(am, "OnAccessProtectionEnabled");
+                    row.BehaviorMonitorEnabled ??= GetNullableBool(am, "BehaviorMonitorEnabled");
+                    row.IoavProtectionEnabled ??= GetNullableBool(am, "IoavProtectionEnabled");
+                    row.NisEnabled ??= GetNullableBool(am, "NisEnabled");
+                    if (string.IsNullOrWhiteSpace(row.ClientVersion)) row.ClientVersion = WmiClient.GetString(am, "Version");
+                    if (string.IsNullOrWhiteSpace(row.EngineVersion)) row.EngineVersion = WmiClient.GetString(am, "EngineVersion");
+                    if (string.IsNullOrWhiteSpace(row.AntivirusSignatureVersion)) row.AntivirusSignatureVersion = WmiClient.GetString(am, "AntivirusSignatureVersion");
+                    row.AntivirusSignatureUpdated ??= WmiClient.GetDmtfDateTime(am, "AntivirusSignatureUpdateDateTime");
+                    row.ReportedSignatureAgeDays ??= GetNullableInt32(am, "AntivirusSignatureAge");
+                    row.LastQuickScanEnd ??= WmiClient.GetDmtfDateTime(am, "LastQuickScanDateTimeEnd");
+                    row.LastFullScanEnd ??= WmiClient.GetDmtfDateTime(am, "LastFullScanDateTimeEnd");
+                }
+
+                if (epStatusMap.TryGetValue(rid, out var ep))
+                {
+                    row.EpProtectedFlag = GetNullableBool(ep, "Protected");
+                    row.EpAtRiskFlag = GetNullableBool(ep, "AtRisk");
+                    row.EpUnhealthyFlag = GetNullableBool(ep, "Unhealthy");
+                    row.EpNotYetInstalledFlag = GetNullableBool(ep, "NotYetInstalled");
+                    row.EpRemediationFailedFlag = GetNullableBool(ep, "AmRemediationFailed");
+                    if (GetNullableBool(ep, "AmFullscanRequired") == true) row.PendingFullScan = true;
+                    if (GetNullableBool(ep, "AmRestartRequired") == true || GetNullableBool(ep, "PendingReboot") == true) row.PendingReboot = true;
+                    if (GetNullableBool(ep, "AmOfflineScanRequired") == true) row.PendingOfflineScan = true;
+                    if (GetNullableBool(ep, "AmManualStepsRequired") == true) row.PendingManualSteps = true;
+                }
+
+                if (mdeMap.TryGetValue(rid, out var mde))
+                {
+                    row.MdeOnboardingStateCode = GetNullableInt32(mde, "OnboardingState");
+                    row.MdeSenseRunning = GetNullableBool(mde, "SenseIsRunning");
+                    row.MdeLastConnected = WmiClient.GetDmtfDateTime(mde, "LastConnected");
+                    row.MdeOrgId = WmiClient.GetString(mde, "OrgId");
+                }
+
+                rawDevices.Add(row);
+            }
+
+            // 5. Optional Hardware Inventory / EP State: SMS_G_System_Threats (Detection history)
+            bool hasThreats = false;
+            var rawThreats = new List<DefenderThreatEventRow>();
+            try
+            {
+                var threatRows = await _wmi.QueryAsync(server, ns, "SELECT * FROM SMS_G_System_Threats", ct: ct).ConfigureAwait(false);
+                hasThreats = true;
+                foreach (var tr in threatRows)
+                {
+                    var rid = WmiClient.GetString(tr, "ResourceID");
+                    if (string.IsNullOrEmpty(rid)) continue;
+                    if (ids.Count > 0 && !resourceFilter.Contains(rid)) continue;
+
+                    deviceNameByRid.TryGetValue(rid, out var dName);
+                    rawThreats.Add(new DefenderThreatEventRow
+                    {
+                        ResourceId = rid,
+                        DeviceName = string.IsNullOrWhiteSpace(dName) ? rid : dName!,
+                        DetectionId = WmiClient.GetString(tr, "DetectionID"),
+                        ThreatId = WmiClient.GetString(tr, "ThreatID"),
+                        ThreatName = WmiClient.GetString(tr, "ThreatName"),
+                        SeverityId = GetNullableInt32(tr, "SeverityID"),
+                        CategoryId = GetNullableInt32(tr, "CategoryID"),
+                        DetectionTime = WmiClient.GetDmtfDateTime(tr, "DetectionTime"),
+                        ActionTime = WmiClient.GetDmtfDateTime(tr, "ActionTime"),
+                        DetectionSourceId = GetNullableInt32(tr, "DetectionSource"),
+                        CleaningActionId = GetNullableInt32(tr, "CleaningAction"),
+                        ActionSuccess = GetNullableBool(tr, "ActionSuccess"),
+                        UserName = WmiClient.GetString(tr, "UserName"),
+                        ProcessName = WmiClient.GetString(tr, "Process"),
+                        ResourcePath = WmiClient.GetString(tr, "Path"),
+                        ProductVersion = WmiClient.GetString(tr, "ProductVersion"),
+                        PendingActionsMask = GetNullableUInt32(tr, "PendingActions") ?? 0u,
+                        ErrorCode = GetNullableInt32(tr, "ErrorCode")
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new DeviceErrorEntry
+                {
+                    Source = "SMS_G_System_Threats",
+                    Message = $"Defender threat history class unavailable (optional): {ex.Message}"
+                });
+            }
+
+            // 6. Optional Site Maintenance Task check: SMS_SCI_SQLTask ("Delete Aged Threat Data")
+            int? threatRetentionDays = null;
+            bool? threatRetentionTaskEnabled = null;
+            string threatRetentionTaskName = string.Empty;
+            try
+            {
+                var safeSiteCode = EscapeWql(siteCode);
+                var sciRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    $"SELECT ItemName, TaskName, SiteCode, Enabled, DeleteOlderThan, FileType FROM SMS_SCI_SQLTask WHERE SiteCode = '{safeSiteCode}' AND FileType = 2",
+                    ct: ct).ConfigureAwait(false);
+
+                if (sciRows.Count == 0)
+                {
+                    sciRows = await _wmi.QueryAsync(
+                        server,
+                        ns,
+                        $"SELECT ItemName, TaskName, SiteCode, Enabled, DeleteOlderThan, FileType FROM SMS_SCI_SQLTask WHERE SiteCode = '{safeSiteCode}'",
+                        ct: ct).ConfigureAwait(false);
+                }
+
+                if (sciRows.Count == 0)
+                {
+                    sciRows = await _wmi.QueryAsync(
+                        server,
+                        ns,
+                        "SELECT * FROM SMS_SCI_SQLTask",
+                        ct: ct).ConfigureAwait(false);
+                }
+
+                var bestTask = sciRows
+                    .Select(r => new
+                    {
+                        Row = r,
+                        TaskName = WmiClient.GetString(r, "TaskName"),
+                        ItemName = WmiClient.GetString(r, "ItemName"),
+                        RowSiteCode = WmiClient.GetString(r, "SiteCode"),
+                        FileType = GetNullableInt32(r, "FileType")
+                    })
+                    .Where(x => DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask(x.TaskName, x.ItemName))
+                    .OrderByDescending(x => x.FileType == 2 ? 1 : 0)
+                    .ThenByDescending(x => string.Equals(x.RowSiteCode, siteCode, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                    .ThenByDescending(x =>
+                        string.Equals(x.TaskName, "Delete Aged Threat Data", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(x.ItemName, "Delete Aged Threat Data", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                    .FirstOrDefault();
+
+                if (bestTask != null)
+                {
+                    threatRetentionTaskEnabled = GetNullableBool(bestTask.Row, "Enabled");
+                    threatRetentionDays = GetNullableInt32(bestTask.Row, "DeleteOlderThan");
+                    threatRetentionTaskName = FirstNonEmpty(bestTask.Row, "TaskName", "ItemName");
+                }
+            }
+            catch
+            {
+                // Non-fatal: analysts without Site Configuration RBA rights fall back cleanly to the banner default notice
+            }
+
+            var analyzed = DefenderHealthAnalyzer.Analyze(rawDevices, rawThreats);
+            analyzed.HasAntimalwareHealthInventory = hasAmHealth;
+            analyzed.HasEndpointProtectionStatusInventory = hasEpStatus;
+            analyzed.HasMdeInventory = hasMde;
+            analyzed.HasThreatHistoryInventory = hasThreats;
+            analyzed.ThreatRetentionDays = threatRetentionDays;
+            analyzed.ThreatRetentionTaskEnabled = threatRetentionTaskEnabled;
+            analyzed.ThreatRetentionTaskName = threatRetentionTaskName;
+            analyzed.ThreatRetentionBannerText = DefenderHealthAnalyzer.FormatThreatRetentionBanner(
+                threatRetentionDays,
+                threatRetentionTaskEnabled,
+                threatRetentionTaskName);
+
+            var srcParts = new List<string> { "CombinedDeviceResources" };
+            if (hasAmHealth) srcParts.Add("AntimalwareHealth");
+            if (hasEpStatus) srcParts.Add("EndpointProtectionStatus");
+            if (hasMde) srcParts.Add("MDE/Sense");
+            if (hasThreats) srcParts.Add("Threats");
+            analyzed.DataSourcesSummary = $"Sources: {string.Join(" + ", srcParts)}";
+
+            analyzed.Errors.AddRange(errors);
+            return analyzed;
+        }
+
         // ---- Device Collection Folder Tree & Creation ----
 
         public async Task<SmsCollectionTreeSnapshot> GetDeviceCollectionTreeAsync(

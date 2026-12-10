@@ -1,6 +1,6 @@
 # Console Dashboards Overview
 
-All 13 OpenCMTools dashboards are available directly under **Assets and Compliance → Overview → OpenCMTools** inside the MECM Admin Console (with zero extra nesting folders), and can also be popped out into a dedicated window via **Right-Click → Open in New Window** or launched from the [Standalone App](../getting-started/standalone-app.md).
+All 14 OpenCMTools dashboards are available directly under **Assets and Compliance → Overview → OpenCMTools** inside the MECM Admin Console (with zero extra nesting folders), and can also be popped out into a dedicated window via **Right-Click → Open in New Window** or launched from the [Standalone App](../getting-started/standalone-app.md).
 
 ---
 
@@ -19,6 +19,7 @@ All 13 OpenCMTools dashboards are available directly under **Assets and Complian
 | **[LAPS Dashboard](laps-dashboard.md)** | Track Legacy Microsoft LAPS and Windows LAPS password coverage and client deployment across Active Directory OUs |
 | **[MECM Site and Infrastructure Health](site-health.md)** | Monitor ConfigMgr site components, site system disk storage free space (with SQL auto-growth awareness), and Software Update Point (WSUS) sync status |
 | **[Microsoft 365 Apps (Office 365)](office365-apps.md)** | Audit M365 update channels, build currency (via MECM SUP, local JSON override, or peer highest), `x64`/`x86` architecture, and `OfficeMgmtCOM` state |
+| **[Microsoft Defender and Endpoint Protection](defender-endpoint-protection.md)** | Audit Defender AV/RTP health, signature age, MDE / Sense onboarding status, pending actions, and MECM threat detection history |
 | **[Software Updates Deployment Status](software-updates.md)** | Analyze collection update compliance by age, deployment status, Software Update Group, and update classification |
 | **[Windows 11 Readiness and OS Servicing](win11-readiness.md)** | Track Windows feature-update EOS lifecycle (including Win11 26H2 & offline Forward Build Detection) and Windows 11 upgrade readiness (Appraiser `UpgExU`/`Reason`, TPM 2.0, Secure Boot, RAM, Disk) |
 
@@ -27,7 +28,8 @@ All 13 OpenCMTools dashboards are available directly under **Assets and Complian
 ## Shared Dashboard Capabilities
 
 - **Interactive Native Vector Charts & Always-On Nested Filtering:** Click pie slices across charts (or a Distribution Point bar) to stack cumulative filters immediately while charts dynamically re-slice from remaining filters; click a selected slice again to deselect it (or reset everything via the bottom-footer **Clear Filters** button).
-- **Per-Column Text, Numeric Range & Date Range Filtering:** Click any column header's funnel icon across all 13 dashboards and drill-down windows to search text, multi-select distinct values, filter numeric/percentage columns with `>=`/`>` Min and `<=`/`<` Max bounds and presets, or filter date columns (`Before` / `After` / `Between` calendar pickers plus age, LAPS expiration, and EOS servicing presets) — all stacked with chart filters and cleared via the bottom-footer **Clear Filters** button.
+- **Per-Column Text, Numeric Range & Date Range Filtering:** Click any column header's funnel icon across all 14 dashboards and drill-down windows to search text, multi-select distinct values, filter numeric/percentage columns with `>=`/`>` Min and `<=`/`<` Max bounds and presets, or filter date columns (`Before` / `After` / `Between` calendar pickers plus age, LAPS expiration, and EOS servicing presets) — all stacked with chart filters and cleared via the bottom-footer **Clear Filters** button.
+- **Right-Click Column Header Sorting:** Right-click any column header to sort by data type (**Sort A to Z / Z to A**, **Sort Lowest to Highest / Highest to Lowest**, or **Sort Earliest to Latest / Latest to Earliest**), clear sort, or open/clear column filters without triggering the row context menu.
 - **Right-Click Row Actions:** Right-click any device or content row directly inside the dashboard grid to launch OpenCMTools remediation tools (e.g., *System Information*, *Client Information*, *Hardware Inventory Cycle*, *Add Device(s) to Collection*, *Delete from AD/ConfigMgr*, *Redistribute Content*, *Validate Content*).
 - **Resizable Columns & Auto Scrollbars:** All columns can be resized and scrolled horizontally without clipping.
 - **Collapsible Error Drawer:** Any failed WMI/AD/SMS Provider queries are logged cleanly in the bottom Error Drawer (`Time`, `Source`, `Message`, plus full details via **Copy All**) without interrupting the rest of the scan.

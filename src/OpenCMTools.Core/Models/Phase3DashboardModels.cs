@@ -389,4 +389,130 @@ namespace OpenCMTools.Core.Models
         public string VersionCurrencySource { get; set; } = "Peer Comparison";
         public List<DeviceErrorEntry> Errors { get; set; } = new List<DeviceErrorEntry>();
     }
+
+    // ---- Microsoft Defender and Endpoint Protection ----
+
+    public enum DefenderAuditDimension
+    {
+        ProtectionHealth,
+        SignatureCurrency,
+        MdeOnboarding,
+        ThreatStatus,
+        RealTimeProtection,
+        PendingActions,
+        ClientVersion,
+        EngineVersion,
+        DeploymentState
+    }
+
+    public sealed class DefenderDeviceStatusRow
+    {
+        public string ResourceId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Domain { get; set; } = string.Empty;
+        public string OperatingSystem { get; set; } = string.Empty;
+        public string OsBuild { get; set; } = string.Empty;
+        public bool IsClient { get; set; }
+        public bool IsActive { get; set; }
+
+        // Endpoint Protection / Defender status from SMS_CombinedDeviceResources & HINV classes
+        public bool? EpEnabled { get; set; }
+        public bool? AntivirusEnabled { get; set; }
+        public bool? AntispywareEnabled { get; set; }
+        public bool? RtpEnabled { get; set; }
+        public bool? BehaviorMonitorEnabled { get; set; }
+        public bool? IoavProtectionEnabled { get; set; }
+        public bool? NisEnabled { get; set; }
+        public bool? OnAccessProtectionEnabled { get; set; }
+        public string ClientVersion { get; set; } = string.Empty;
+        public string EngineVersion { get; set; } = string.Empty;
+        public string AntivirusSignatureVersion { get; set; } = string.Empty;
+        public DateTime? AntivirusSignatureUpdated { get; set; }
+        public string AntispywareSignatureVersion { get; set; } = string.Empty;
+        public DateTime? AntispywareSignatureUpdated { get; set; }
+        public int? ReportedSignatureAgeDays { get; set; }
+        public DateTime? LastQuickScanEnd { get; set; }
+        public DateTime? LastFullScanEnd { get; set; }
+        public int? DeploymentStateCode { get; set; }
+        public string DeploymentState { get; set; } = string.Empty;
+        public int? DeploymentErrorCode { get; set; }
+        public int? PolicyApplicationStateCode { get; set; }
+        public string PolicyApplicationState { get; set; } = string.Empty;
+        public uint ProductStatusMask { get; set; }
+        public string ProductStatusSummary { get; set; } = string.Empty;
+        public int? InfectionStatusCode { get; set; }
+        public string InfectionStatus { get; set; } = string.Empty;
+        public string LastThreatName { get; set; } = string.Empty;
+        public DateTime? LastInfectionTime { get; set; }
+        public bool PendingFullScan { get; set; }
+        public bool PendingReboot { get; set; }
+        public bool PendingOfflineScan { get; set; }
+        public bool PendingManualSteps { get; set; }
+        public bool? EpProtectedFlag { get; set; }
+        public bool? EpAtRiskFlag { get; set; }
+        public bool? EpUnhealthyFlag { get; set; }
+        public bool? EpNotYetInstalledFlag { get; set; }
+        public bool? EpRemediationFailedFlag { get; set; }
+
+        // Microsoft Defender for Endpoint (MDE / Sense) Onboarding Status
+        public int? MdeOnboardingStateCode { get; set; }
+        public bool? MdeSenseRunning { get; set; }
+        public DateTime? MdeLastConnected { get; set; }
+        public string MdeOrgId { get; set; } = string.Empty;
+        public string MdeOnboardingStatus { get; set; } = "Not Reported";
+
+        // Analyzed Display Fields
+        public string ProtectionHealth { get; set; } = "Unmanaged / No Data";
+        public double? SignatureAgeDays { get; set; }
+        public string SignatureAgeDisplay { get; set; } = string.Empty;
+        public string SignatureCurrency { get; set; } = "No Signatures / Unknown";
+        public string RealTimeProtection { get; set; } = "Not Reported";
+        public string AntivirusEnabledLabel { get; set; } = "Unknown";
+        public string PendingActionsSummary { get; set; } = "None";
+    }
+
+    public sealed class DefenderThreatEventRow
+    {
+        public string ResourceId { get; set; } = string.Empty;
+        public string DeviceName { get; set; } = string.Empty;
+        public string DetectionId { get; set; } = string.Empty;
+        public string ThreatId { get; set; } = string.Empty;
+        public string ThreatName { get; set; } = string.Empty;
+        public int? SeverityId { get; set; }
+        public string Severity { get; set; } = "Unknown";
+        public int? CategoryId { get; set; }
+        public string Category { get; set; } = "Unknown";
+        public DateTime? DetectionTime { get; set; }
+        public DateTime? ActionTime { get; set; }
+        public int? DetectionSourceId { get; set; }
+        public string DetectionSource { get; set; } = "Unknown";
+        public int? CleaningActionId { get; set; }
+        public string CleaningAction { get; set; } = "Unknown";
+        public bool? ActionSuccess { get; set; }
+        public string ActionOutcome { get; set; } = "Unknown";
+        public string UserName { get; set; } = string.Empty;
+        public string ProcessName { get; set; } = string.Empty;
+        public string ResourcePath { get; set; } = string.Empty;
+        public string ProductVersion { get; set; } = string.Empty;
+        public uint PendingActionsMask { get; set; }
+        public string PendingActions { get; set; } = "None";
+        public int? ErrorCode { get; set; }
+        public string ErrorCodeHex { get; set; } = string.Empty;
+    }
+
+    public sealed class DefenderDashboardSnapshot
+    {
+        public List<DefenderDeviceStatusRow> Devices { get; set; } = new List<DefenderDeviceStatusRow>();
+        public List<DefenderThreatEventRow> Threats { get; set; } = new List<DefenderThreatEventRow>();
+        public List<DeviceErrorEntry> Errors { get; set; } = new List<DeviceErrorEntry>();
+        public bool HasAntimalwareHealthInventory { get; set; }
+        public bool HasEndpointProtectionStatusInventory { get; set; }
+        public bool HasMdeInventory { get; set; }
+        public bool HasThreatHistoryInventory { get; set; }
+        public string DataSourcesSummary { get; set; } = "SMS_CombinedDeviceResources";
+        public int? ThreatRetentionDays { get; set; }
+        public bool? ThreatRetentionTaskEnabled { get; set; }
+        public string ThreatRetentionTaskName { get; set; } = string.Empty;
+        public string ThreatRetentionBannerText { get; set; } = string.Empty;
+    }
 }

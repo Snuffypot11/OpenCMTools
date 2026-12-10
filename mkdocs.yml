@@ -79,6 +79,7 @@ nav:
       - LAPS Dashboard: dashboards/laps-dashboard.md
       - MECM Site & Infrastructure Health: dashboards/site-health.md
       - Microsoft 365 Apps (Office 365): dashboards/office365-apps.md
+      - Microsoft Defender & Endpoint Protection: dashboards/defender-endpoint-protection.md
       - Software Updates Status: dashboards/software-updates.md
       - Windows 11 Readiness & OS Servicing: dashboards/win11-readiness.md
   - Reference:

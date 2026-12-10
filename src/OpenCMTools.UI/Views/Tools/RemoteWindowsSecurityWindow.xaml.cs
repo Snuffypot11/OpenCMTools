@@ -51,7 +51,8 @@ namespace OpenCMTools.UI.Views.Tools
             ISmsProviderClient smsClient,
             string smsServer,
             string siteCode,
-            OpenCMToolsSettings settings)
+            OpenCMToolsSettings settings,
+            string? initialTab = null)
         {
             _devices = devices ?? Array.Empty<TargetDevice>();
             _deviceMap = new Dictionary<string, TargetDevice>(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +86,17 @@ namespace OpenCMTools.UI.Views.Tools
             var filterOptions = DeviceFilterOption.BuildOptions(_devices);
             DeviceFilterCombo.ItemsSource = filterOptions;
             if (filterOptions.Count > 0) DeviceFilterCombo.SelectedIndex = 0;
+
+            if (!string.IsNullOrWhiteSpace(initialTab))
+            {
+                var targetItem = NavList.Items.OfType<ListBoxItem>()
+                    .FirstOrDefault(li => li.Tag is string tag && string.Equals(tag, initialTab!.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (targetItem != null)
+                {
+                    NavList.SelectedItem = targetItem;
+                    _activeTab = targetItem.Tag.ToString()!;
+                }
+            }
 
             UpdateSectionChrome();
             Loaded += async (_, __) => await LoadActiveTabAsync(forceRefresh: true);

@@ -130,6 +130,7 @@ namespace OpenCMTools.Core.Models
         public int PendingFileRenameCount { get; set; }
         public bool ComputerRenamePending { get; set; }
         public DateTime? LastBootTime { get; set; }
+        public double? UptimeHours => LastBootTime.HasValue ? Math.Max(0, (DateTime.Now - LastBootTime.Value).TotalHours) : (double?)null;
         public string UptimeDisplay { get; set; } = string.Empty;
         public string StatusLabel { get; set; } = "Unknown";
         public string ReasonsSummary { get; set; } = string.Empty;

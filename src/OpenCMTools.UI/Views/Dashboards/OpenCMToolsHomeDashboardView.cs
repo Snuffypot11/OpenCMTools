@@ -132,6 +132,12 @@ namespace OpenCMTools.UI.Views.Dashboards
                 "Open Dashboard",
                 () => LaunchAction(ToolActionKeys.DashboardOffice365Apps)));
             cards.Children.Add(CreateCard(
+                "DashDefender",
+                "Microsoft Defender and Endpoint Protection",
+                "Audit Defender AV/RTP posture, signature currency, MDE / Sense onboarding status, and threat detection history.",
+                "Open Dashboard",
+                () => LaunchAction(ToolActionKeys.DashboardDefender)));
+            cards.Children.Add(CreateCard(
                 "DashSoftwareUpdates",
                 "Software Updates Deployment Status",
                 "Inspect collection update compliance, missing updates by category, Software Update Groups, and trigger remediation.",
