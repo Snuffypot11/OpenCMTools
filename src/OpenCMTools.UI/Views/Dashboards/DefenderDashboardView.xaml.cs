@@ -188,6 +188,12 @@ namespace OpenCMTools.UI.Views.Dashboards
                 _allDevices = snap.Devices;
                 _allThreats = snap.Threats;
                 DataSourcesBadge.Text = snap.DataSourcesSummary;
+                ThreatRetentionBannerText.Text = !string.IsNullOrWhiteSpace(snap.ThreatRetentionBannerText)
+                    ? snap.ThreatRetentionBannerText
+                    : DefenderHealthAnalyzer.FormatThreatRetentionBanner(
+                        snap.ThreatRetentionDays,
+                        snap.ThreatRetentionTaskEnabled,
+                        snap.ThreatRetentionTaskName);
 
                 foreach (var err in snap.Errors) _errors.Add(err);
                 RefreshAll();
@@ -478,8 +484,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             DispatchTargets(ToolActionKeys.DefenderQuickScan, ToTargetsFromDevices(DevicesGrid.SelectedItems.OfType<DefenderDeviceStatusRow>()));
         private void FullScan_Click(object sender, RoutedEventArgs e) =>
             DispatchTargets(ToolActionKeys.DefenderFullScan, ToTargetsFromDevices(DevicesGrid.SelectedItems.OfType<DefenderDeviceStatusRow>()));
-        private void OpenLiveThreatDetections_Click(object sender, RoutedEventArgs e) =>
-            OpenRemoteSecurity(ToTargetsFromDevices(DevicesGrid.SelectedItems.OfType<DefenderDeviceStatusRow>()), "ThreatDetections");
         private void OpenRemoteSecurityDefender_Click(object sender, RoutedEventArgs e) =>
             OpenRemoteSecurity(ToTargetsFromDevices(DevicesGrid.SelectedItems.OfType<DefenderDeviceStatusRow>()), "Defender");
         private void AddToCollection_Click(object sender, RoutedEventArgs e) =>
@@ -492,8 +496,6 @@ namespace OpenCMTools.UI.Views.Dashboards
             DispatchTargets(ToolActionKeys.RemoteLogViewer, ToTargetsFromDevices(DevicesGrid.SelectedItems.OfType<DefenderDeviceStatusRow>()));
 
         // Threat tab context menu handlers
-        private void OpenThreatRowLiveDetections_Click(object sender, RoutedEventArgs e) =>
-            OpenRemoteSecurity(ToTargetsFromThreats(ThreatsGrid.SelectedItems.OfType<DefenderThreatEventRow>()), "ThreatDetections");
         private void OpenThreatRowRemoteSecurity_Click(object sender, RoutedEventArgs e) =>
             OpenRemoteSecurity(ToTargetsFromThreats(ThreatsGrid.SelectedItems.OfType<DefenderThreatEventRow>()), "Defender");
         private void ThreatUpdateDefinitions_Click(object sender, RoutedEventArgs e) =>

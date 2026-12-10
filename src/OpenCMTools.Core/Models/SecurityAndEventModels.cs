@@ -6,7 +6,7 @@ using System.Text;
 namespace OpenCMTools.Core.Models
 {
     // =========================================================================
-    // Remote Windows Security Models (9 tabs)
+    // Remote Windows Security Models (8 tabs)
     // =========================================================================
 
     public sealed class BitLockerVolumeInfo
@@ -71,31 +71,6 @@ namespace OpenCMTools.Core.Models
         public DateTime? LastSignatureUpdate { get; set; }
         public DateTime? LastFullScan { get; set; }
         public DateTime? LastQuickScan { get; set; }
-    }
-
-    public sealed class DefenderThreatDetectionInfo
-    {
-        public string DeviceName { get; set; } = string.Empty;
-        public string DetectionId { get; set; } = string.Empty;
-        public string ThreatId { get; set; } = string.Empty;
-        public string ThreatName { get; set; } = string.Empty;
-        public string Severity { get; set; } = "Unknown";
-        public string Category { get; set; } = "Unknown";
-        public bool IsActive { get; set; }
-        public bool DidThreatExecute { get; set; }
-        public string Status { get; set; } = "Unknown";
-        public string CleaningAction { get; set; } = "Unknown";
-        public bool? ActionSuccess { get; set; }
-        public string DetectionSource { get; set; } = "Unknown";
-        public string ProcessName { get; set; } = string.Empty;
-        public string DomainUser { get; set; } = string.Empty;
-        public string Resources { get; set; } = string.Empty;
-        public DateTime? InitialDetectionTime { get; set; }
-        public DateTime? RemediationTime { get; set; }
-        public DateTime? LastStatusChangeTime { get; set; }
-        public string PendingActions { get; set; } = "None";
-        public string ErrorCodeHex { get; set; } = string.Empty;
-        public string ProductVersion { get; set; } = string.Empty;
     }
 
     public sealed class DefenderExclusionInfo

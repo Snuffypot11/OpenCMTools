@@ -191,61 +191,40 @@ namespace OpenCMTools.Tests
         }
 
         [Fact]
-        public void MultiDeviceGrouper_GroupsDefenderThreatDetectionsWithActivePrioritization()
+        public void DefenderHealthAnalyzer_MatchesAndFormatsThreatRetentionMaintenanceTask()
         {
-            var baseTime = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
-            var detections = new[]
-            {
-                new DefenderThreatDetectionInfo
-                {
-                    DeviceName = "WS-01",
-                    ThreatName = "Adware:Win32/Sample",
-                    Severity = "Low",
-                    Category = "Adware",
-                    Status = "Quarantined",
-                    CleaningAction = "Quarantine",
-                    IsActive = false,
-                    Resources = @"C:\Temp\a.exe",
-                    ProcessName = "explorer.exe",
-                    InitialDetectionTime = baseTime
-                },
-                new DefenderThreatDetectionInfo
-                {
-                    DeviceName = "WS-02",
-                    ThreatName = "Trojan:Win32/Critical",
-                    Severity = "Severe",
-                    Category = "Trojan",
-                    Status = "Detected",
-                    CleaningAction = "Remove",
-                    IsActive = true,
-                    Resources = @"C:\Temp\bad.dll",
-                    ProcessName = "powershell.exe",
-                    ErrorCodeHex = "0x80070005",
-                    PendingActions = "Reboot",
-                    InitialDetectionTime = baseTime.AddHours(1)
-                },
-                new DefenderThreatDetectionInfo
-                {
-                    DeviceName = "WS-03",
-                    ThreatName = "Trojan:Win32/Critical",
-                    Severity = "Severe",
-                    Category = "Trojan",
-                    Status = "Quarantined",
-                    CleaningAction = "Quarantine",
-                    IsActive = false,
-                    Resources = @"C:\Users\jdoe\Downloads\bad.dll",
-                    InitialDetectionTime = baseTime.AddMinutes(30)
-                }
-            };
+            Assert.True(DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask("Delete Aged Threat Data", null));
+            Assert.True(DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask(null, "Delete Aged EP Threat Data"));
+            Assert.False(DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask("Delete Aged EP Health Status History Data", null));
+            Assert.False(DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask("Delete Aged Discovery Data", null));
+            Assert.False(DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask(null, string.Empty));
 
-            var groups = MultiDeviceGrouper.GroupDefenderThreatDetections(detections);
-            Assert.Equal(2, groups.Count);
-            Assert.Equal("Trojan:Win32/Critical", groups[0].Name); // Active threat prioritized first
-            Assert.Equal(2, groups[0].DeviceCount);
-            Assert.Equal("WS-02", groups[0].Children[0].DeviceName); // Newest child first
-            Assert.Contains("Detected (Active)", groups[0].Children[0].Status);
-            Assert.Contains("0x80070005", groups[0].Children[0].ErrorCode);
-            Assert.Contains("Pending: Reboot", groups[0].Children[0].ErrorCode);
+            var enabledDefault = DefenderHealthAnalyzer.FormatThreatRetentionBanner(30, true, "Delete Aged Threat Data");
+            Assert.Contains("30 days", enabledDefault);
+            Assert.Contains("Delete Aged Threat Data", enabledDefault);
+            Assert.Contains("(Enabled)", enabledDefault);
+
+            var enabledOneDay = DefenderHealthAnalyzer.FormatThreatRetentionBanner(1, true, null);
+            Assert.Contains("1 day", enabledOneDay);
+            Assert.DoesNotContain("1 days", enabledOneDay);
+            Assert.Contains("Delete Aged Threat Data", enabledOneDay);
+
+            var enabledCustom = DefenderHealthAnalyzer.FormatThreatRetentionBanner(90, true, "Delete Aged EP Threat Data");
+            Assert.Contains("90 days", enabledCustom);
+            Assert.Contains("Delete Aged EP Threat Data", enabledCustom);
+
+            var disabledWithDays = DefenderHealthAnalyzer.FormatThreatRetentionBanner(30, false, "Delete Aged Threat Data");
+            Assert.Contains("Unlimited", disabledWithDays);
+            Assert.Contains("Disabled", disabledWithDays);
+            Assert.Contains("30 days", disabledWithDays);
+
+            var disabledNoDays = DefenderHealthAnalyzer.FormatThreatRetentionBanner(null, false, "Delete Aged Threat Data");
+            Assert.Contains("Unlimited", disabledNoDays);
+            Assert.Contains("Disabled", disabledNoDays);
+
+            var unavailable = DefenderHealthAnalyzer.FormatThreatRetentionBanner(null, null, null);
+            Assert.Contains("Unable to read", unavailable);
+            Assert.Contains("30 days", unavailable);
         }
 
         [Fact]
@@ -285,7 +264,7 @@ namespace OpenCMTools.Tests
         }
 
         [Fact]
-        public void DefenderDashboard_ThreatDetectionsTab_AndHeaderContextMenu_AreWiredEndToEnd()
+        public void DefenderDashboard_HeaderContextMenu_AndThemeMenus_AreWiredEndToEnd()
         {
             var root = FindRepoRoot();
 
@@ -299,7 +278,7 @@ namespace OpenCMTools.Tests
             // 2. VectorIcon keys
             var vectorIconCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Controls", "VectorIcon.cs"));
             Assert.Contains("\"DashDefender\"", vectorIconCs);
-            Assert.Contains("\"SecThreatDetections\"", vectorIconCs);
+            Assert.DoesNotContain("\"SecThreatDetections\"", vectorIconCs);
 
             // 3. Console Extension XML + C# 5.0 DashboardConsoleViews
             var nodesXml = File.ReadAllText(Path.Combine(root, "console-extensions", "XmlStorage", "Extensions", "Nodes", "OpenCMTools_Nodes.xml"));
@@ -321,7 +300,7 @@ namespace OpenCMTools.Tests
             Assert.DoesNotContain("$\"", consoleViewsCs);
             Assert.DoesNotContain("nameof(", consoleViewsCs);
 
-            // 4. ToolDispatcher, Home view, Launcher
+            // 4. ToolDispatcher, Home view, Launcher, Retention Banner & SMS_SCI_SQLTask
             var dispatcherCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "ToolDispatcher.cs"));
             Assert.Contains("ToolActionKeys.DashboardDefender", dispatcherCs);
             Assert.Contains("DefenderDashboardView", dispatcherCs);
@@ -334,23 +313,38 @@ namespace OpenCMTools.Tests
             Assert.Contains("Dashboards (14)", launcherXaml);
             Assert.Contains("Dashboard.Defender", launcherXaml);
 
-            // 5. Remote Windows Security Threat Detections tab
+            var defenderXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Dashboards", "DefenderDashboardView.xaml"));
+            Assert.Contains("ThreatRetentionBannerText", defenderXaml);
+            Assert.DoesNotContain("Inspect Live Threat Detections", defenderXaml);
+
+            var smsPhase3Cs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.Connectors", "SmsProvider", "SmsProviderClient.Phase3Dashboards.cs"));
+            Assert.Contains("SMS_SCI_SQLTask", smsPhase3Cs);
+            Assert.Contains("DeleteOlderThan", smsPhase3Cs);
+
+            // 5. Remote Windows Security Threat Detections tab removed cleanly while preserving initialTab support
             var secXaml = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "RemoteWindowsSecurityWindow.xaml"));
             var secCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Views", "Tools", "RemoteWindowsSecurityWindow.xaml.cs"));
-            Assert.Contains("Tag=\"ThreatDetections\"", secXaml);
-            Assert.Contains("SecThreatDetections", secXaml);
-            Assert.Contains("GetDefenderThreatDetectionsAsync", secCs);
-            Assert.Contains("GroupDefenderThreatDetections", secCs);
+            Assert.DoesNotContain("ThreatDetections", secXaml);
+            Assert.DoesNotContain("SecThreatDetections", secXaml);
+            Assert.DoesNotContain("ThreatDetections", secCs);
+            Assert.DoesNotContain("GetDefenderThreatDetectionsAsync", secCs);
+            Assert.DoesNotContain("GroupDefenderThreatDetections", secCs);
             Assert.Contains("string? initialTab = null", secCs);
 
-            // 6. Themes + DataGridColumnFilterManager header context menu wiring
+            // 6. Themes custom ContextMenu/MenuItem/Separator templates + DataGridColumnFilterManager header context menu wiring
             var lightTheme = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Themes", "LightTheme.xaml"));
             var darkTheme = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Themes", "DarkTheme.xaml"));
             var filterManagerCs = File.ReadAllText(Path.Combine(root, "src", "OpenCMTools.UI", "Controls", "DataGridColumnFilterManager.cs"));
 
-            Assert.Contains("DataGridHeaderSortHelper.EnableHeaderContextMenu", lightTheme);
-            Assert.Contains("TargetType=\"ContextMenu\"", lightTheme);
-            Assert.Contains("DataGridHeaderSortHelper.EnableHeaderContextMenu", darkTheme);
+            foreach (var themeContent in new[] { lightTheme, darkTheme })
+            {
+                Assert.Contains("DataGridHeaderSortHelper.EnableHeaderContextMenu", themeContent);
+                Assert.Contains("ControlTemplate TargetType=\"ContextMenu\"", themeContent);
+                Assert.Contains("ControlTemplate TargetType=\"MenuItem\"", themeContent);
+                Assert.Contains("MenuItem.SeparatorStyleKey", themeContent);
+                Assert.Contains("ControlTemplate TargetType=\"Separator\"", themeContent);
+            }
+
             Assert.Contains("IDataGridColumnFilterBridge", filterManagerCs);
             Assert.Contains("DataGridHeaderSortHelper.SetFilterBridge", filterManagerCs);
         }

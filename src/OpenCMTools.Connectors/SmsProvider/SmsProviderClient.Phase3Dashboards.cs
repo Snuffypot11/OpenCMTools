@@ -1364,11 +1364,78 @@ namespace OpenCMTools.Connectors.SmsProvider
                 });
             }
 
+            // 6. Optional Site Maintenance Task check: SMS_SCI_SQLTask ("Delete Aged Threat Data")
+            int? threatRetentionDays = null;
+            bool? threatRetentionTaskEnabled = null;
+            string threatRetentionTaskName = string.Empty;
+            try
+            {
+                var safeSiteCode = EscapeWql(siteCode);
+                var sciRows = await _wmi.QueryAsync(
+                    server,
+                    ns,
+                    $"SELECT ItemName, TaskName, SiteCode, Enabled, DeleteOlderThan, FileType FROM SMS_SCI_SQLTask WHERE SiteCode = '{safeSiteCode}' AND FileType = 2",
+                    ct: ct).ConfigureAwait(false);
+
+                if (sciRows.Count == 0)
+                {
+                    sciRows = await _wmi.QueryAsync(
+                        server,
+                        ns,
+                        $"SELECT ItemName, TaskName, SiteCode, Enabled, DeleteOlderThan, FileType FROM SMS_SCI_SQLTask WHERE SiteCode = '{safeSiteCode}'",
+                        ct: ct).ConfigureAwait(false);
+                }
+
+                if (sciRows.Count == 0)
+                {
+                    sciRows = await _wmi.QueryAsync(
+                        server,
+                        ns,
+                        "SELECT * FROM SMS_SCI_SQLTask",
+                        ct: ct).ConfigureAwait(false);
+                }
+
+                var bestTask = sciRows
+                    .Select(r => new
+                    {
+                        Row = r,
+                        TaskName = WmiClient.GetString(r, "TaskName"),
+                        ItemName = WmiClient.GetString(r, "ItemName"),
+                        RowSiteCode = WmiClient.GetString(r, "SiteCode"),
+                        FileType = GetNullableInt32(r, "FileType")
+                    })
+                    .Where(x => DefenderHealthAnalyzer.IsDeleteAgedThreatDataTask(x.TaskName, x.ItemName))
+                    .OrderByDescending(x => x.FileType == 2 ? 1 : 0)
+                    .ThenByDescending(x => string.Equals(x.RowSiteCode, siteCode, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                    .ThenByDescending(x =>
+                        string.Equals(x.TaskName, "Delete Aged Threat Data", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(x.ItemName, "Delete Aged Threat Data", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                    .FirstOrDefault();
+
+                if (bestTask != null)
+                {
+                    threatRetentionTaskEnabled = GetNullableBool(bestTask.Row, "Enabled");
+                    threatRetentionDays = GetNullableInt32(bestTask.Row, "DeleteOlderThan");
+                    threatRetentionTaskName = FirstNonEmpty(bestTask.Row, "TaskName", "ItemName");
+                }
+            }
+            catch
+            {
+                // Non-fatal: analysts without Site Configuration RBA rights fall back cleanly to the banner default notice
+            }
+
             var analyzed = DefenderHealthAnalyzer.Analyze(rawDevices, rawThreats);
             analyzed.HasAntimalwareHealthInventory = hasAmHealth;
             analyzed.HasEndpointProtectionStatusInventory = hasEpStatus;
             analyzed.HasMdeInventory = hasMde;
             analyzed.HasThreatHistoryInventory = hasThreats;
+            analyzed.ThreatRetentionDays = threatRetentionDays;
+            analyzed.ThreatRetentionTaskEnabled = threatRetentionTaskEnabled;
+            analyzed.ThreatRetentionTaskName = threatRetentionTaskName;
+            analyzed.ThreatRetentionBannerText = DefenderHealthAnalyzer.FormatThreatRetentionBanner(
+                threatRetentionDays,
+                threatRetentionTaskEnabled,
+                threatRetentionTaskName);
 
             var srcParts = new List<string> { "CombinedDeviceResources" };
             if (hasAmHealth) srcParts.Add("AntimalwareHealth");

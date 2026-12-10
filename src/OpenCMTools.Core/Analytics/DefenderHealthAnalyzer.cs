@@ -593,6 +593,59 @@ namespace OpenCMTools.Core.Analytics
             return NeutralPalette[index % NeutralPalette.Length];
         }
 
+        public static bool IsDeleteAgedThreatDataTask(string? taskName, string? itemName)
+        {
+            static bool MatchesSingle(string? candidate)
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) return false;
+                var trimmed = candidate!.Trim();
+                if (string.Equals(trimmed, "Delete Aged Threat Data", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                bool hasThreat = trimmed.IndexOf("Threat", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool hasAgeVerb = trimmed.IndexOf("Delete", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  trimmed.IndexOf("Aged", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isHealthStatusTask = trimmed.IndexOf("Health", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                          trimmed.IndexOf("Status", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                return hasThreat && hasAgeVerb && !isHealthStatusTask;
+            }
+
+            return MatchesSingle(taskName) || MatchesSingle(itemName);
+        }
+
+        public static string FormatThreatRetentionBanner(int? retentionDays, bool? taskEnabled, string? taskName)
+        {
+            var displayTask = string.IsNullOrWhiteSpace(taskName) ? "Delete Aged Threat Data" : taskName!.Trim();
+            static string FormatDays(int d) => d == 1 ? "1 day" : $"{d} days";
+
+            if (taskEnabled == true)
+            {
+                if (retentionDays.HasValue && retentionDays.Value > 0)
+                {
+                    var daysLabel = FormatDays(retentionDays.Value);
+                    return $"MECM Threat History Retention: {daysLabel} — controlled by Site Maintenance Task '{displayTask}' (Enabled). Detections older than {daysLabel} are purged by MECM.";
+                }
+
+                return $"MECM Threat History Retention: Controlled by Site Maintenance Task '{displayTask}' (Enabled; retention threshold not reported, MECM default is 30 days).";
+            }
+
+            if (taskEnabled == false)
+            {
+                if (retentionDays.HasValue && retentionDays.Value > 0)
+                {
+                    var daysLabel = FormatDays(retentionDays.Value);
+                    return $"MECM Threat History Retention: Unlimited — Site Maintenance Task '{displayTask}' is currently Disabled (configured threshold: {daysLabel}).";
+                }
+
+                return $"MECM Threat History Retention: Unlimited — Site Maintenance Task '{displayTask}' is currently Disabled.";
+            }
+
+            return "MECM Threat History Retention: Unable to read Site Maintenance Task 'Delete Aged Threat Data' from SMS Provider (MECM default retention is 30 days).";
+        }
+
         public static List<DefenderDeviceStatusRow> ApplyFilters(
             IEnumerable<DefenderDeviceStatusRow> rows,
             IReadOnlyDictionary<DefenderAuditDimension, string> activeFilters)

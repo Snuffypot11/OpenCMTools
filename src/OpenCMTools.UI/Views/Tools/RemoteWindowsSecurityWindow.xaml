@@ -19,7 +19,7 @@
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <!-- Left Navigation Rail (9 Security Sections) -->
+      <!-- Left Navigation Rail (8 Security Sections) -->
       <Border Grid.Column="0"
               Background="{DynamicResource SidebarBrush}"
               BorderBrush="{DynamicResource BorderBrushSubtle}"
@@ -71,9 +71,6 @@
             </ListBoxItem>
             <ListBoxItem Tag="Defender">
               <StackPanel Orientation="Horizontal"><controls:VectorIcon IconKey="ToolDefender" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center" /><TextBlock Text="Defender" VerticalAlignment="Center" /></StackPanel>
-            </ListBoxItem>
-            <ListBoxItem Tag="ThreatDetections">
-              <StackPanel Orientation="Horizontal"><controls:VectorIcon IconKey="SecThreatDetections" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center" /><TextBlock Text="Threat Detections" VerticalAlignment="Center" /></StackPanel>
             </ListBoxItem>
             <ListBoxItem Tag="DefenderExclusions">
               <StackPanel Orientation="Horizontal"><controls:VectorIcon IconKey="SecExclusions" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center" /><TextBlock Text="Defender Exclusions" VerticalAlignment="Center" /></StackPanel>

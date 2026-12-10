@@ -78,7 +78,6 @@
               <MenuItem Header="Windows Defender - Quick Scan" Click="QuickScan_Click" />
               <MenuItem Header="Windows Defender - Full Scan" Click="FullScan_Click" />
               <Separator />
-              <MenuItem Header="Inspect Live Threat Detections" Click="OpenLiveThreatDetections_Click" />
               <MenuItem Header="Open in Remote Windows Security (Defender)" Click="OpenRemoteSecurityDefender_Click" />
               <Separator />
               <MenuItem Header="Add Selected Device(s) to Collection" Click="AddToCollection_Click" />
@@ -113,36 +112,50 @@
       </TabItem>
 
       <TabItem x:Name="ThreatsTab" Header="Threat Detections &amp; History">
-        <DataGrid x:Name="ThreatsGrid" Style="{DynamicResource OpenCMToolsDataGrid}" Margin="4">
-          <DataGrid.ContextMenu>
-            <ContextMenu>
-              <MenuItem Header="Inspect Live Threat Detections" Click="OpenThreatRowLiveDetections_Click" />
-              <MenuItem Header="Open in Remote Windows Security (Defender)" Click="OpenThreatRowRemoteSecurity_Click" />
-              <Separator />
-              <MenuItem Header="Windows Defender - Update Definitions" Click="ThreatUpdateDefinitions_Click" />
-              <MenuItem Header="Windows Defender - Quick Scan" Click="ThreatQuickScan_Click" />
-              <MenuItem Header="Windows Defender - Full Scan" Click="ThreatFullScan_Click" />
-              <Separator />
-              <MenuItem Header="Add Selected Device(s) to Collection" Click="ThreatAddToCollection_Click" />
-              <MenuItem Header="System Information" Click="ThreatSystemInfo_Click" />
-            </ContextMenu>
-          </DataGrid.ContextMenu>
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Device Name" Binding="{Binding DeviceName}" Width="140" />
-            <DataGridTextColumn Header="Threat Name" Binding="{Binding ThreatName}" Width="210" />
-            <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="95" />
-            <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="150" />
-            <DataGridTextColumn Header="Detection Time" Binding="{Binding DetectionTime, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
-            <DataGridTextColumn Header="Cleaning Action" Binding="{Binding CleaningAction}" Width="125" />
-            <DataGridTextColumn Header="Action Outcome" Binding="{Binding ActionOutcome}" Width="115" />
-            <DataGridTextColumn Header="Detection Source" Binding="{Binding DetectionSource}" Width="150" />
-            <DataGridTextColumn Header="User" Binding="{Binding UserName}" Width="140" />
-            <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="165" />
-            <DataGridTextColumn Header="Path" Binding="{Binding ResourcePath}" Width="240" />
-            <DataGridTextColumn Header="Pending Actions" Binding="{Binding PendingActions}" Width="125" />
-            <DataGridTextColumn Header="Error Code" Binding="{Binding ErrorCodeHex}" Width="105" />
-          </DataGrid.Columns>
-        </DataGrid>
+        <DockPanel Margin="4">
+          <Border DockPanel.Dock="Top"
+                  Background="{DynamicResource SidebarBrush}"
+                  BorderBrush="{DynamicResource BorderBrushSubtle}"
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Padding="10,6"
+                  Margin="0,0,0,6">
+            <TextBlock x:Name="ThreatRetentionBannerText"
+                       FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap"
+                       Text="MECM Threat History Retention: Run Scan to check the site's 'Delete Aged Threat Data' maintenance task (MECM default is 30 days)." />
+          </Border>
+          <DataGrid x:Name="ThreatsGrid" Style="{DynamicResource OpenCMToolsDataGrid}">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Open in Remote Windows Security (Defender)" Click="OpenThreatRowRemoteSecurity_Click" />
+                <Separator />
+                <MenuItem Header="Windows Defender - Update Definitions" Click="ThreatUpdateDefinitions_Click" />
+                <MenuItem Header="Windows Defender - Quick Scan" Click="ThreatQuickScan_Click" />
+                <MenuItem Header="Windows Defender - Full Scan" Click="ThreatFullScan_Click" />
+                <Separator />
+                <MenuItem Header="Add Selected Device(s) to Collection" Click="ThreatAddToCollection_Click" />
+                <MenuItem Header="System Information" Click="ThreatSystemInfo_Click" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Device Name" Binding="{Binding DeviceName}" Width="140" />
+              <DataGridTextColumn Header="Threat Name" Binding="{Binding ThreatName}" Width="210" />
+              <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="95" />
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="150" />
+              <DataGridTextColumn Header="Detection Time" Binding="{Binding DetectionTime, StringFormat=yyyy-MM-dd HH:mm}" Width="135" />
+              <DataGridTextColumn Header="Cleaning Action" Binding="{Binding CleaningAction}" Width="125" />
+              <DataGridTextColumn Header="Action Outcome" Binding="{Binding ActionOutcome}" Width="115" />
+              <DataGridTextColumn Header="Detection Source" Binding="{Binding DetectionSource}" Width="150" />
+              <DataGridTextColumn Header="User" Binding="{Binding UserName}" Width="140" />
+              <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="165" />
+              <DataGridTextColumn Header="Path" Binding="{Binding ResourcePath}" Width="240" />
+              <DataGridTextColumn Header="Pending Actions" Binding="{Binding PendingActions}" Width="125" />
+              <DataGridTextColumn Header="Error Code" Binding="{Binding ErrorCodeHex}" Width="105" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
       </TabItem>
     </TabControl>
 

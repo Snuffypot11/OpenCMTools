@@ -510,5 +510,9 @@ namespace OpenCMTools.Core.Models
         public bool HasMdeInventory { get; set; }
         public bool HasThreatHistoryInventory { get; set; }
         public string DataSourcesSummary { get; set; } = "SMS_CombinedDeviceResources";
+        public int? ThreatRetentionDays { get; set; }
+        public bool? ThreatRetentionTaskEnabled { get; set; }
+        public string ThreatRetentionTaskName { get; set; } = string.Empty;
+        public string ThreatRetentionBannerText { get; set; } = string.Empty;
     }
 }
